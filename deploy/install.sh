@@ -287,7 +287,7 @@ if (( FRESH )); then
       $host  →  HTTP  127.0.0.1:$PORT
 
     cloudflared on a different machine? Set HOST and TRUSTED_PROXIES in $APP_DIR/.env
-    (README → "Cloudflare Tunnel") and point the tunnel at this server's LAN IP instead.
+    (README → step 5, the tunnel) and point the tunnel at this server's LAN IP instead.
 
     Before launch, also set up map tiles (README → "Map tiles").
 EOF
