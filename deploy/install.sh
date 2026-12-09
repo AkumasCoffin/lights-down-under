@@ -9,7 +9,7 @@
 #   3. Clones the app to /opt/ldu/app, or pulls the latest version
 #   4. Installs dependencies
 #   5. Creates .env on first run (generates the secret salt, asks for Turnstile keys)
-#   6. Installs and (re)starts the systemd service, and a nightly database backup
+#   6. Installs pm2 if needed, starts/reloads the app under pm2 (as the ldu user), adds a nightly backup
 #   7. Asks you to create the first owner account if there isn't one
 #
 # Override defaults with env vars, e.g.  LDU_PORT=3005 bash install.sh
@@ -137,58 +137,40 @@ as_app mkdir -p data
 PORT=$(grep -E '^PORT=' .env | cut -d= -f2 || true); PORT=${PORT:-3000}
 
 # ---------------------------------------------------------------------------
-step "Service"
-if [[ -d /run/systemd/system ]]; then
-  cat > "/etc/systemd/system/$SERVICE.service" <<EOF
-[Unit]
-Description=Lights Down Under
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=$APP_USER
-Group=$APP_USER
-WorkingDirectory=$APP_DIR
-ExecStart=$NODE_BIN --disable-warning=ExperimentalWarning server/index.js
-Restart=on-failure
-RestartSec=3
-Environment=NODE_ENV=production
-
-# Hardening: the app can only write to its data folder.
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-ReadWritePaths=$APP_DIR/data
-PrivateTmp=true
-PrivateDevices=true
-ProtectKernelTunables=true
-ProtectKernelModules=true
-ProtectControlGroups=true
-RestrictSUIDSGID=true
-LockPersonality=true
-
-[Install]
-WantedBy=multi-user.target
-EOF
-  systemctl daemon-reload
-  systemctl enable --quiet "$SERVICE"
-  systemctl restart "$SERVICE"
-
-  healthy=0
-  for _ in $(seq 1 20); do
-    if curl -fsS "http://127.0.0.1:$PORT/api/config" >/dev/null 2>&1; then healthy=1; break; fi
-    sleep 0.5
-  done
-  if (( healthy )); then
-    ok "Running on 127.0.0.1:$PORT (systemctl status $SERVICE)"
-  else
-    warn "Service didn't respond on port $PORT. Recent logs:"
-    journalctl -u "$SERVICE" -n 30 --no-pager || true
-    die "Fix the error above, then run this script again."
-  fi
+step "pm2"
+if command -v pm2 >/dev/null; then
+  ok "pm2 $(pm2 -v 2>/dev/null | tail -1) already installed"
 else
-  warn "systemd isn't running on this machine, so no service was installed."
-  warn "Start it yourself with:  runuser -u $APP_USER -- $NODE_BIN server/index.js   (from $APP_DIR)"
+  npm install -g pm2 --no-audit --no-fund --no-update-notifier --loglevel=error >/dev/null
+  ok "Installed pm2 $(pm2 -v 2>/dev/null | tail -1)"
+fi
+
+# Clean up the systemd unit an earlier version of this script created, so two copies don't fight over the port.
+if [[ -f /etc/systemd/system/$SERVICE.service ]]; then
+  systemctl disable --now "$SERVICE" >/dev/null 2>&1 || true
+  rm -f "/etc/systemd/system/$SERVICE.service"
+  systemctl daemon-reload 2>/dev/null || true
+  ok "Removed old systemd service"
+fi
+
+LDU_USER="$APP_USER" pm2 startOrReload ecosystem.config.cjs --update-env >/dev/null
+pm2 save >/dev/null
+
+healthy=0
+for _ in $(seq 1 30); do
+  if curl -fsS "http://127.0.0.1:$PORT/api/config" >/dev/null 2>&1; then healthy=1; break; fi
+  sleep 0.5
+done
+if (( healthy )); then
+  ok "Running as pm2 app 'ldu' (user $APP_USER) on 127.0.0.1:$PORT"
+  ok "pm2 status ldu  /  pm2 logs ldu"
+else
+  warn "The app didn't respond on port $PORT. Recent logs:"
+  pm2 logs ldu --lines 30 --nostream || true
+  die "Fix the error above, then run this script again."
+fi
+if ! ls /etc/systemd/system/pm2-*.service >/dev/null 2>&1; then
+  warn "pm2 isn't set to start on boot. Run 'pm2 startup' once, then 'pm2 save'."
 fi
 
 step "Nightly backup"

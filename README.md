@@ -53,11 +53,11 @@ As root on the server:
 curl -fsSL https://raw.githubusercontent.com/AkumasCoffin/lights-down-under/main/deploy/install.sh | bash
 ```
 
-It installs Node 24 and git if needed, creates the `ldu` system user the app runs as, clones the app to `/opt/ldu/app`, generates `.env`, installs a hardened systemd service and a nightly backup, and asks you to create the first owner account. Then point your Cloudflare tunnel at it (step 5 below).
+It installs Node 24 and git if needed, creates the `ldu` system user the app runs as, clones the app to `/opt/ldu/app`, generates `.env`, starts the app under pm2 (as the `ldu` user, installing pm2 if needed), adds a nightly backup, and asks you to create the first owner account. Then point your Cloudflare tunnel at it (step 5 below).
 
-**To update,** run the same command again. It pulls the latest code, reinstalls dependencies and restarts the service. Your `.env`, database and photos are left alone.
+**To update,** run the same command again. It pulls the latest code, reinstalls dependencies and reloads the app in pm2. Your `.env`, database and photos are left alone.
 
-> **Why a separate `ldu` user?** The app handles uploads from the public internet. Running it as a no-login user means a bug in it, or in the image decoder, can only reach the app's own folder, not the rest of the server. The systemd service also limits writes to `/opt/ldu/app/data`.
+> **Why a separate `ldu` user?** The app handles uploads from the public internet. Running it as a no-login user means a bug in it, or in the image decoder, can only reach the app's own folder, not the rest of the server. pm2 starts it as that user via `uid`/`gid` in `ecosystem.config.cjs`.
 
 The manual steps below do the same thing by hand.
 
@@ -93,15 +93,17 @@ runuser -u ldu -- npm run user -- add you@example.com --owner
 ```
 It asks for a password (at least 10 characters). Other commands: `reset <email>`, `remove <email>`, `list`.
 
-### 4. Run it with systemd
-
-See the unit file written by `deploy/install.sh` (it's in the script, under "Service"). Save it as `/etc/systemd/system/ldu.service`, then:
+### 4. Run it with pm2
 
 ```bash
-systemctl daemon-reload
-systemctl enable --now ldu
-journalctl -u ldu -f
+npm install -g pm2          # if you don't have it
+cd /opt/ldu/app
+pm2 startOrReload ecosystem.config.cjs --update-env
+pm2 save
+pm2 startup                 # once per server, so pm2 comes back after a reboot
 ```
+
+`ecosystem.config.cjs` runs the app as the `ldu` user even though pm2 itself runs as root, so it sits in your normal `pm2 list` with everything else. Logs: `pm2 logs ldu`.
 
 ### 5. Point the Cloudflare tunnel at it
 
@@ -135,7 +137,7 @@ Copy `data/backups/` and `data/uploads/` off the server with whatever you alread
 
 ### Updating
 
-Run the install command again. By hand: `cd /opt/ldu/app && runuser -u ldu -- git pull && runuser -u ldu -- npm ci --omit=dev && systemctl restart ldu`.
+Run the install command again. By hand: `cd /opt/ldu/app && runuser -u ldu -- git pull && runuser -u ldu -- npm ci --omit=dev && pm2 reload ldu`.
 Database changes run automatically on startup.
 
 ---
@@ -152,7 +154,7 @@ By default the map uses OpenStreetMap's standard tiles, darkened in CSS. That's 
    TILE_STYLE=tint
    TILE_MAX_ZOOM=20
    ```
-3. `sudo systemctl restart ldu`. The Content-Security-Policy updates itself to allow the tile host.
+3. `pm2 reload ldu --update-env`. The Content-Security-Policy updates itself to allow the tile host.
 
 Address search uses OSM's Nominatim through the server. Results are cached for 30 days and requests are throttled to Nominatim's limit of 1 per second.
 
