@@ -157,3 +157,16 @@ textarea.input { min-height: 96px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   .festoon .glass, .festoon .glow { transition: none !important; }
 }
+
+/* "by ForceQuit": the maker's mark beside the Lights Down Under wordmark, on every page.
+   Side by side on wide screens; tucked under the name on phones, where the header row is full. */
+.brand { display: flex; align-items: baseline; gap: 8px; margin-right: auto; min-width: 0; }
+.admin-top .brand { margin-right: 0; }
+.brand .wordmark { margin: 0; }
+.maker { color: var(--ink-3); font-size: 0.8125rem; white-space: nowrap; text-decoration: none; }
+.maker span { color: var(--ink-2); font-weight: 700; letter-spacing: 0.01em; }
+.maker:hover span, .maker:focus-visible span { color: var(--amber); }
+@media (max-width: 559.98px) {
+  .brand { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .maker { font-size: 0.75rem; line-height: 1.2; }
+}
