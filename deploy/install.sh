@@ -225,7 +225,8 @@ if [[ -f /etc/systemd/system/$SERVICE.service ]]; then
   ok "Removed old systemd service"
 fi
 
-quiet env LDU_USER="$APP_USER" LDU_NODE="$NODE_BIN" pm2_cmd startOrReload ecosystem.config.cjs --update-env
+export LDU_USER="$APP_USER" LDU_NODE="$NODE_BIN"   # read by ecosystem.config.cjs
+quiet pm2_cmd startOrReload ecosystem.config.cjs --update-env
 quiet pm2_cmd save
 
 healthy=0
