@@ -171,6 +171,33 @@ Photos are stored in `data/uploads` and served by the app unless R2 is set up. W
 
 Each photo is already stored at three sizes in AVIF and WebP when it's uploaded, so Cloudflare Images / image transformations aren't needed. Files are uploaded with a one-year immutable cache header.
 
+## Owner edit links (email)
+
+Owners can leave an email on the last step of the add form. They get a private link straight away, and again when the display is approved, to change hours, dates, photo and details, or take the display down. No accounts.
+
+- The link is `/edit/#d=<id>&t=<token>`. The token is a keyed hash of the display ID and a random nonce; only the nonce is stored. It's after `#`, so it never reaches the server, Cloudflare's logs, or other sites as a referrer; the edit page sends it in an `X-Edit-Token` header.
+- Changes to a live display go live straight away and also appear under **Edited by owner** in moderation, so a swapped photo gets a look. **Looks fine** clears it.
+- Lost the email? The edit page has a "send it again" form; it always gives the same answer, so it can't be used to check which addresses have displays.
+- Emails are never shown anywhere.
+
+To turn it on, add an SMTP account to `.env` (any provider: Resend, Brevo, Amazon SES, Postmark, Mailgun…) and `pm2 restart ldu`:
+
+```
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=…
+SMTP_PASS=…
+MAIL_FROM=Lights Down Under <lights@ldu.forcequit.xyz>
+```
+
+Set up SPF/DKIM for the sending domain with your provider, or the emails will land in spam.
+
+## Sharing, suburb pages and search engines
+
+- **Share previews:** `/?d=123` is served with that display's title, description and a 1200×630 JPEG of its photo (`/og/123.jpg`, made on first request and cached in `data/og/`), so links posted on Facebook show the display itself. Facebook caches previews; if one looks stale, use its [Sharing Debugger](https://developers.facebook.com/tools/debug/) to refresh it.
+- **State and suburb pages:** `/nsw`, `/nsw/tamworth` and so on are plain HTML pages listing that area's displays, ranked by visitors' ratings, with addresses, hours and links back to the map. Pages for suburbs that had displays in earlier seasons stay up.
+- `/sitemap.xml` lists them all, and `/robots.txt` points to it. Submit the sitemap in Google Search Console once the site has some displays.
+
 ## Map tiles
 
 By default the map uses OpenStreetMap's standard tiles, darkened in CSS. That's fine for testing, but OSM's [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) isn't meant for a busy public app. Before launch, switch to a provider built for app traffic. **Stadia Maps** is free for non-commercial sites:
@@ -213,9 +240,13 @@ Turnstile is skipped when its keys aren't set. `npm run og` regenerates the link
 | GET | `/api/admin/summary`, `/api/admin/displays?view=pending\|reported\|approved\|rejected&season=` | signed in |
 | PATCH / DELETE | `/api/admin/displays/:id` | signed in |
 | GET / POST / DELETE | `/api/admin/users` | owners |
-| GET | `/api/ratings/mine` | the visitor's own ratings this season |
+| GET | `/api/mine` | the visitor's own ratings and "I've been" visits this season |
+| POST / DELETE | `/api/displays/:id/visit` | public, 60/hour; one per visitor per display |
+| GET | `/api/reverse?lat=&lng=` | public, 30/min; street address at a point |
+| GET / POST / DELETE | `/api/edit/:id` (header `X-Edit-Token`) | owner with an edit link |
+| POST | `/api/edit/resend` `{email}` | public, 4/hour |
 | POST | `/api/displays/:id/rating` `{stars: 1-5}` | public, 40/hour; one per visitor per display, can be changed |
-| GET | `/api/leaderboard?state=` | public, top 25 this season |
+| GET | `/api/leaderboard?state=&suburb=` | public, top 25 this season |
 
 ### Ratings and the leaderboard
 
@@ -242,6 +273,7 @@ The add form is five short steps. Its fields go to `POST /api/displays` as multi
 | `theme`, `favouriteDetail`, `accessibility`, `parking` | | short text |
 | `yearsRunning`, `setupTime` | | owners only; ignored for visitors |
 | `description` | | free text, up to 600 characters |
+| `ownerEmail` | | owners only, when email is set up; they're sent an edit link |
 | `photo` | yes | JPEG, PNG, WebP, HEIC… |
 | `cf-turnstile-response` | when Turnstile is on | |
 

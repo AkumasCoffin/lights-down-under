@@ -3,40 +3,19 @@
 // Visitors don't have accounts, so each browser gets an anonymous random cookie; one rating per
 // cookie per display per season, which the visitor can change. Clearing cookies would allow
 // another vote, so each connection (IP) can add at most MAX_PER_IP ratings to a display.
-import crypto from 'node:crypto';
 import { db } from '../db.js';
-import { config, currentSeason } from '../config.js';
+import { currentSeason } from '../config.js';
+import { visitorFromCookie, ensureVisitor } from '../visitor.js';
 import { STATES } from '../fields.js';
 import { hashIp } from '../auth.js';
 import { clientIp } from '../util.js';
 import { photoUrls } from '../images.js';
 
-const VOTER_COOKIE = 'ldu_voter';
 const MAX_PER_IP = 3;         // a household sharing one connection can still each rate
 const PRIOR_WEIGHT = 3;       // leaderboard: every display starts with 3 imaginary votes…
 const PRIOR_STARS = 3.5;      // …of 3.5 stars, so a handful of 5s can't beat a crowd of 4.8s
 const LEADERBOARD_SIZE = 25;
-
-const voterHash = (token) => crypto.createHmac('sha256', config.ipHashSalt).update(`voter:${token}`).digest('hex').slice(0, 32);
-
-function voterFromCookie(request) {
-  const token = request.cookies?.[VOTER_COOKIE];
-  return typeof token === 'string' && /^[A-Za-z0-9_-]{22}$/.test(token) ? voterHash(token) : null;
-}
-
-function ensureVoter(request, reply) {
-  const existing = voterFromCookie(request);
-  if (existing) return existing;
-  const token = crypto.randomBytes(16).toString('base64url');
-  reply.setCookie(VOTER_COOKIE, token, {
-    path: '/',
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: config.secureCookies,
-    maxAge: 60 * 60 * 24 * 400,
-  });
-  return voterHash(token);
-}
+const MAX_VISITS_PER_IP = 6;
 
 /** Map of display id → { avg, count } for a season. */
 export function ratingSummaries(season = currentSeason()) {
@@ -54,14 +33,81 @@ export function ratingSummary(displayId, season = currentSeason()) {
 
 export const NO_RATING = Object.freeze({ avg: null, count: 0 });
 
+/** Map of display id → number of "I've been" visits for a season. */
+export function visitCounts(season = currentSeason()) {
+  const rows = db.prepare('SELECT display_id, COUNT(*) AS n FROM visits WHERE season = ? GROUP BY display_id').all(season);
+  return new Map(rows.map((r) => [r.display_id, r.n]));
+}
+
+export function visitCount(displayId, season = currentSeason()) {
+  return db.prepare('SELECT COUNT(*) AS n FROM visits WHERE display_id = ? AND season = ?').get(displayId, season).n;
+}
+
+/**
+ * Rated displays for the season, best first, ranked by a weighted average (PRIOR_WEIGHT /
+ * PRIOR_STARS above). Returns display rows with rating_count, rating_total and score added.
+ */
+export function rankedDisplays({ state, suburb, limit = LEADERBOARD_SIZE } = {}, season = currentSeason()) {
+  const where = [`d.status = 'approved'`, 'd.season = ?'];
+  const params = [season];
+  if (state) { where.push('d.state = ?'); params.push(state); }
+  if (suburb) { where.push('lower(d.suburb) = lower(?)'); params.push(suburb); }
+  return db.prepare(`
+    SELECT d.*, r.count AS rating_count, r.total AS rating_total,
+           (? * ? + r.total) / (? + r.count) AS score
+    FROM displays d
+    JOIN (SELECT display_id, COUNT(*) AS count, SUM(stars) AS total FROM ratings WHERE season = ? GROUP BY display_id) r
+      ON r.display_id = d.id
+    WHERE ${where.join(' AND ')}
+    ORDER BY score DESC, r.count DESC, d.created_at ASC
+    LIMIT ?
+  `).all(PRIOR_WEIGHT, PRIOR_STARS, PRIOR_WEIGHT, season, ...params, limit);
+}
+
+export const averageOf = (row) => Math.round((row.rating_total / row.rating_count) * 10) / 10;
+
 export default async function ratingRoutes(app) {
-  // The current visitor's own ratings, so the stars they picked show up again.
-  app.get('/api/ratings/mine', async (request) => {
-    const voter = voterFromCookie(request);
-    if (!voter) return { ratings: {} };
-    const rows = db.prepare('SELECT display_id, stars FROM ratings WHERE voter_hash = ? AND season = ?')
-      .all(voter, currentSeason());
-    return { ratings: Object.fromEntries(rows.map((r) => [r.display_id, r.stars])) };
+  // The current visitor's own ratings and visits, so their stars and "I've been" show up again.
+  app.get('/api/mine', async (request) => {
+    const voter = visitorFromCookie(request);
+    if (!voter) return { ratings: {}, visits: [] };
+    const season = currentSeason();
+    const ratings = db.prepare('SELECT display_id, stars FROM ratings WHERE voter_hash = ? AND season = ?').all(voter, season);
+    const visits = db.prepare('SELECT display_id FROM visits WHERE voter_hash = ? AND season = ?').all(voter, season);
+    return {
+      ratings: Object.fromEntries(ratings.map((r) => [r.display_id, r.stars])),
+      visits: visits.map((v) => v.display_id),
+    };
+  });
+
+  // "I've been": one per visitor per display per season, and can be undone.
+  const liveDisplay = (id, season) => db.prepare(`SELECT id FROM displays WHERE id = ? AND status = 'approved' AND season = ?`).get(id, season);
+  app.post('/api/displays/:id/visit', {
+    config: { rateLimit: { max: 60, timeWindow: '1 hour' } },
+  }, async (request, reply) => {
+    const id = Number(request.params.id);
+    const season = currentSeason();
+    if (!liveDisplay(id, season)) return reply.code(404).send({ error: 'That display isn’t on the map.' });
+    const voter = ensureVisitor(request, reply);
+    const ipHash = hashIp(clientIp(request));
+    const already = db.prepare('SELECT 1 FROM visits WHERE display_id = ? AND season = ? AND voter_hash = ?').get(id, season, voter);
+    if (!already) {
+      const { n } = db.prepare('SELECT COUNT(*) AS n FROM visits WHERE display_id = ? AND season = ? AND ip_hash = ?').get(id, season, ipHash);
+      if (n >= MAX_VISITS_PER_IP) return reply.code(429).send({ error: 'We’ve already counted the visits from your connection.' });
+      db.prepare('INSERT INTO visits (display_id, season, voter_hash, ip_hash, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(id, season, voter, ipHash, Date.now());
+    }
+    return { visited: true, count: visitCount(id, season) };
+  });
+
+  app.delete('/api/displays/:id/visit', {
+    config: { rateLimit: { max: 60, timeWindow: '1 hour' } },
+  }, async (request) => {
+    const id = Number(request.params.id);
+    const season = currentSeason();
+    const voter = visitorFromCookie(request);
+    if (voter) db.prepare('DELETE FROM visits WHERE display_id = ? AND season = ? AND voter_hash = ?').run(id, season, voter);
+    return { visited: false, count: visitCount(id, season) };
   });
 
   app.post('/api/displays/:id/rating', {
@@ -86,7 +132,7 @@ export default async function ratingRoutes(app) {
       return reply.code(403).send({ error: 'You can’t rate your own display.' });
     }
 
-    const voter = ensureVoter(request, reply);
+    const voter = ensureVisitor(request, reply);
     const now = Date.now();
     const existing = db.prepare('SELECT id FROM ratings WHERE display_id = ? AND season = ? AND voter_hash = ?')
       .get(id, season, voter);
@@ -105,27 +151,16 @@ export default async function ratingRoutes(app) {
     return { stars: request.body.stars, rating: ratingSummary(id, season) };
   });
 
-  // Ranked by a weighted average (see PRIOR_WEIGHT / PRIOR_STARS above).
   app.get('/api/leaderboard', async (request, reply) => {
-    const season = currentSeason();
     const state = String(request.query.state || '').toUpperCase();
+    const suburb = String(request.query.suburb || '').trim().slice(0, 60);
     if (state && !STATES.includes(state)) return reply.code(400).send({ error: 'Unknown state.' });
-
-    const rows = db.prepare(`
-      SELECT d.*, r.count AS rating_count, r.total AS rating_total,
-             (? * ? + r.total) / (? + r.count) AS score
-      FROM displays d
-      JOIN (SELECT display_id, COUNT(*) AS count, SUM(stars) AS total FROM ratings WHERE season = ? GROUP BY display_id) r
-        ON r.display_id = d.id
-      WHERE d.status = 'approved' AND d.season = ? ${state ? 'AND d.state = ?' : ''}
-      ORDER BY score DESC, r.count DESC, d.created_at ASC
-      LIMIT ?
-    `).all(PRIOR_WEIGHT, PRIOR_STARS, PRIOR_WEIGHT, season, season, ...(state ? [state] : []), LEADERBOARD_SIZE);
-
+    const rows = rankedDisplays({ state, suburb });
     reply.header('Cache-Control', 'public, max-age=60');
     return {
-      season,
+      season: currentSeason(),
       state: state || null,
+      suburb: suburb || null,
       entries: rows.map((row, i) => ({
         rank: i + 1,
         id: row.id,
@@ -133,7 +168,7 @@ export default async function ratingRoutes(app) {
         suburb: row.suburb,
         state: row.state,
         photo: photoUrls(row),
-        rating: { avg: Math.round((row.rating_total / row.rating_count) * 10) / 10, count: row.rating_count },
+        rating: { avg: averageOf(row), count: row.rating_count },
       })),
     };
   });

@@ -20,6 +20,9 @@ const local = {
   async exists(key) {
     try { await fs.access(path.join(uploadsDir, key)); return true; } catch { return false; }
   },
+  async get(key) {
+    try { return await fs.readFile(path.join(uploadsDir, key)); } catch { return null; }
+  },
   url: (key) => `/uploads/${key}`,
 };
 
@@ -58,6 +61,12 @@ function r2Store({ accountId, accessKeyId, secretAccessKey, bucket, mediaUrl }) 
     async exists(key) {
       const res = await send('HEAD', key);
       return res.ok;
+    },
+    async get(key) {
+      const res = await send('GET', key);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`R2 download of ${key} failed: ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
     },
     url: (key) => `${mediaUrl}/${key}`,
   };

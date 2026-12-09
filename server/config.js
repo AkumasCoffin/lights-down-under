@@ -44,6 +44,15 @@ export const config = {
     maxZoom: Number(env.TILE_MAX_ZOOM || 19),
   },
   sessionDays: Number(env.SESSION_DAYS || 14),
+  // Email (SMTP) for owners' edit links. Without SMTP_HOST, the email option is hidden.
+  smtp: {
+    host: env.SMTP_HOST || '',
+    port: Number(env.SMTP_PORT || 587),
+    secure: env.SMTP_SECURE === 'true' || env.SMTP_PORT === '465',
+    user: env.SMTP_USER || '',
+    pass: env.SMTP_PASS || '',
+    from: env.MAIL_FROM || '',
+  },
   // Photo storage in Cloudflare R2 (optional). Without these, photos are stored in data/uploads.
   r2: {
     accountId: env.R2_ACCOUNT_ID || '',

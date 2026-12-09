@@ -11,6 +11,8 @@ import publicRoutes from './routes/public.js';
 import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import ratingRoutes from './routes/ratings.js';
+import pageRoutes from './routes/pages.js';
+import editRoutes from './routes/edit.js';
 
 function tileOrigin(url) {
   // https://tiles.stadiamaps.com/tiles/... -> https://tiles.stadiamaps.com ; {s}.host -> *.host
@@ -97,6 +99,8 @@ export async function buildApp(opts = {}) {
   await app.register(authRoutes);
   await app.register(adminRoutes);
   await app.register(ratingRoutes);
+  await app.register(pageRoutes);
+  await app.register(editRoutes);
 
   // ---- Static files ----
   await app.register(fastifyStatic, {

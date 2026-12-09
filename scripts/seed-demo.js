@@ -106,5 +106,14 @@ for (const { id } of db.prepare(`SELECT id FROM displays WHERE status = 'approve
     addRating.run(id, currentSeason(), `demo-voter-${id}-${v}`, `demo-ip-${v}`, stars, Date.now(), Date.now());
   }
 }
+// "I've been" visits.
+const addVisit = db.prepare('INSERT INTO visits (display_id, season, voter_hash, ip_hash, created_at) VALUES (?, ?, ?, ?, ?)');
+for (const { id } of db.prepare(`SELECT id FROM displays WHERE status = 'approved'`).all()) {
+  for (let v = 0; v < (id * 13) % 40; v++) addVisit.run(id, currentSeason(), `demo-visitor-${id}-${v}`, `demo-ip-${v}`, Date.now());
+}
+// One display with an owner edit link, so the edit page can be tried locally.
+const { editUrl, newNonce } = await import('../server/editlinks.js');
+db.prepare(`UPDATE displays SET owner_email = 'owner@example.com', edit_nonce = ?, relationship = 'owner' WHERE id = 1`).run(newNonce());
+console.log(`Edit link for display 1: ${editUrl(db.prepare('SELECT * FROM displays WHERE id = 1').get())}`);
 console.log(`Seeded ${places.length + 2} demo displays into ${config.dataDir}`);
 db.close();

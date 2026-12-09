@@ -277,7 +277,7 @@ test('ratings: one per visitor, can be changed, capped per connection', async ()
   const changed = await rate(id, 2, { cookie: `ldu_voter=${cookie.value}` });
   assert.deepEqual(changed.json().rating, { avg: 2, count: 1 }, 'same visitor changes their rating, not adds one');
 
-  const mine = await app.inject({ url: '/api/ratings/mine', headers: { cookie: `ldu_voter=${cookie.value}` } });
+  const mine = await app.inject({ url: '/api/mine', headers: { cookie: `ldu_voter=${cookie.value}` } });
   assert.equal(mine.json().ratings[id], 2);
 
   // Two more visitors on the same connection are fine, a fourth isn't.
@@ -321,4 +321,115 @@ test('reverse lookup fills in the address for a pin', async () => {
   assert.deepEqual(res.json(), { street: '345 Peel Street', exact: true, suburb: 'Tamworth', state: 'NSW', postcode: '2340', inAu: true });
   assert.equal((await app.inject({ url: '/api/reverse?lat=51.5&lng=-0.12' })).statusCode, 400);
   assert.equal((await app.inject({ url: '/api/reverse?lat=abc&lng=1' })).statusCode, 400);
+});
+
+test('visits: one per visitor, undoable, counted on the display', async () => {
+  const id = await approvedDisplay('Visited house');
+  const first = await app.inject({ method: 'POST', url: `/api/displays/${id}/visit`, headers: { origin: ORIGIN, 'cf-connecting-ip': '203.0.113.90' } });
+  assert.equal(first.statusCode, 200, first.body);
+  const cookie = `ldu_voter=${voterCookie(first).value}`;
+  const again = await app.inject({ method: 'POST', url: `/api/displays/${id}/visit`, headers: { origin: ORIGIN, cookie, 'cf-connecting-ip': '203.0.113.90' } });
+  assert.deepEqual(again.json(), { visited: true, count: 1 }, 'same visitor counted once');
+  const mine = (await app.inject({ url: '/api/mine', headers: { cookie } })).json();
+  assert.deepEqual(mine.visits, [id]);
+  assert.equal((await app.inject({ url: `/api/displays/${id}` })).json().visits, 1);
+  const undo = await app.inject({ method: 'DELETE', url: `/api/displays/${id}/visit`, headers: { origin: ORIGIN, cookie } });
+  assert.deepEqual(undo.json(), { visited: false, count: 0 });
+});
+
+test('display links carry share tags and a share image', async () => {
+  const id = await approvedDisplay('Share & <Tell>');
+  const page = await app.inject({ url: `/?d=${id}` });
+  assert.equal(page.statusCode, 200);
+  assert.match(page.body, /<meta property="og:title" content="Share &amp; &lt;Tell&gt; · Christmas lights in Tamworth">/);
+  assert.ok(page.body.includes(`<meta property="og:image" content="https://ldu.example/og/${id}.jpg?v=`), 'share image tag');
+  assert.match(page.body, /og:description" content="Computerised light show in Tamworth, NSW\. 7:30pm to 11pm nightly/);
+  const plain = await app.inject({ url: '/' });
+  assert.match(plain.body, /og:image" content="https:\/\/ldu.example\/assets\/og.png"/);
+  const img = await app.inject({ url: `/og/${id}.jpg` });
+  assert.equal(img.statusCode, 200);
+  assert.equal(img.headers['content-type'], 'image/jpeg');
+  const meta = await sharp(img.rawPayload).metadata();
+  assert.deepEqual([meta.width, meta.height, meta.format], [1200, 630, 'jpeg']);
+  assert.equal((await app.inject({ url: '/og/999999.jpg' })).statusCode, 404);
+});
+
+test('state and suburb pages list displays, ranked', async () => {
+  const page = await app.inject({ url: '/nsw/tamworth' });
+  assert.equal(page.statusCode, 200, page.body.slice(0, 200));
+  assert.match(page.body, /<h1>Christmas lights in Tamworth<\/h1>/);
+  assert.match(page.body, /Top rated in Tamworth/);
+  assert.match(page.body, /Crowd favourite/);
+  assert.doesNotMatch(page.body, /<script>|onerror=/, 'titles are escaped');
+  assert.equal((await app.inject({ url: '/NSW/Tamworth' })).statusCode, 404, 'state must be lower case');
+  assert.equal((await app.inject({ url: '/nsw/Tamworth' })).statusCode, 301);
+  assert.equal((await app.inject({ url: '/nsw/nowhere-ville' })).statusCode, 404);
+  const state = await app.inject({ url: '/nsw' });
+  assert.match(state.body, /href="\/nsw\/tamworth"/);
+  assert.equal((await app.inject({ url: '/admin/' })).statusCode, 200, 'other paths still served');
+  const sitemap = await app.inject({ url: '/sitemap.xml' });
+  assert.match(sitemap.body, /<loc>https:\/\/ldu.example\/nsw\/tamworth<\/loc>/);
+});
+
+test('owners get an edit link by email and can edit with it', async () => {
+  const { setTransport } = await import('../server/mailer.js');
+  const sent = [];
+  setTransport({ sendMail: async (msg) => { sent.push(msg); } });
+  try {
+    const body = multipart({ ...DETAILS, ownerEmail: 'Owner@Example.com', title: 'Editable house', lat: '-31.0905', lng: '150.9291' },
+      { name: 'a.jpg', type: 'image/jpeg', data: jpeg });
+    const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
+    assert.equal(res.statusCode, 201, res.body);
+    const { id, emailed } = res.json();
+    assert.equal(emailed, true);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, 'owner@example.com');
+    const link = /\/edit\/#d=(\d+)&t=([\w-]{32})/.exec(sent[0].text);
+    assert.ok(link, 'email contains the edit link');
+    assert.equal(Number(link[1]), id);
+    const token = link[2];
+    const row = db.prepare('SELECT owner_email, edit_nonce FROM displays WHERE id = ?').get(id);
+    assert.ok(!JSON.stringify(row).includes(token), 'token itself is not stored');
+
+    const auth = { origin: ORIGIN, 'x-edit-token': token };
+    assert.equal((await app.inject({ url: `/api/edit/${id}`, headers: { 'x-edit-token': 'x'.repeat(32) } })).statusCode, 403);
+    const view = await app.inject({ url: `/api/edit/${id}`, headers: auth });
+    assert.equal(view.json().title, 'Editable house');
+    assert.equal('owner_email' in view.json(), false);
+
+    // Approving sends the "you're live" email; editing a live display queues it for a look.
+    const { cookie: sessionCookie } = await login('owner@example.com', 'correct horse battery');
+    const cookie = `ldu_session=${sessionCookie.value}`;
+    await app.inject({ method: 'PATCH', url: `/api/admin/displays/${id}`, payload: { status: 'approved' }, headers: { origin: ORIGIN, cookie } });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(sent.length, 2);
+    assert.match(sent[1].subject, /is on the map/);
+
+    const edit = multipart({ lightsOn: '20:15', lightsOff: '23:30', title: 'Edited house' }, null);
+    const saved = await app.inject({ method: 'POST', url: `/api/edit/${id}`, ...edit, headers: { ...edit.headers, 'x-edit-token': token } });
+    assert.equal(saved.statusCode, 200, saved.body);
+    assert.equal(saved.json().lightsOn, '20:15');
+    assert.equal(saved.json().title, 'Edited house');
+    assert.equal(saved.json().street, DETAILS.street, 'untouched fields kept');
+    const queue = await app.inject({ url: '/api/admin/displays?view=edited', headers: { cookie } });
+    assert.ok(queue.json().displays.some((d) => d.id === id), 'shows in the Edited queue');
+
+    const bad = multipart({ street: 'No number street' }, null);
+    const rejected = await app.inject({ method: 'POST', url: `/api/edit/${id}`, ...bad, headers: { ...bad.headers, 'x-edit-token': token } });
+    assert.equal(rejected.json().field, 'street');
+
+    const resend = await app.inject({ method: 'POST', url: '/api/edit/resend', payload: { email: 'owner@example.com' }, headers: { origin: ORIGIN } });
+    assert.equal(resend.statusCode, 200);
+    assert.equal(sent.length, 3);
+    const unknown = await app.inject({ method: 'POST', url: '/api/edit/resend', payload: { email: 'nobody@example.com' }, headers: { origin: ORIGIN } });
+    assert.deepEqual(unknown.json(), { ok: true }, 'same answer for unknown addresses');
+    assert.equal(sent.length, 3);
+
+    const del = await app.inject({ method: 'DELETE', url: `/api/edit/${id}`, headers: auth });
+    assert.equal(del.statusCode, 200);
+    assert.equal(db.prepare('SELECT 1 FROM displays WHERE id = ?').get(id), undefined);
+  } finally {
+    setTransport(null);
+  }
 });

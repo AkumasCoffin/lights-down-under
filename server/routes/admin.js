@@ -4,7 +4,8 @@ import { requireUser, requireOwner, hashPassword, validatePassword } from '../au
 import { deletePhoto, photoUrls } from '../images.js';
 import { REPORT_REASONS } from './public.js';
 import { detailsFromRow } from '../fields.js';
-import { ratingSummary } from './ratings.js';
+import { ratingSummary, visitCount } from './ratings.js';
+import { sendEditLinkQuietly } from '../editlinks.js';
 
 const STATUSES = ['pending', 'approved', 'rejected'];
 
@@ -22,11 +23,14 @@ function adminDisplay(row, reports) {
     status: row.status,
     season: row.season,
     reportCount: row.report_count,
+    editedAt: row.edited_at,
+    ownerCanEdit: Boolean(row.owner_email),
     createdAt: row.created_at,
     reviewedAt: row.reviewed_at,
     reviewedBy: row.reviewer_email || null,
     ...detailsFromRow(row),
     rating: ratingSummary(row.id, row.season),
+    visits: visitCount(row.id, row.season),
     reports: reports?.map((r) => ({ reason: REPORT_REASONS[r.reason] || r.reason, note: r.note, createdAt: r.created_at })),
   };
 }
@@ -41,6 +45,7 @@ export default async function adminRoutes(app) {
       counts[row.status] = row.n;
     }
     counts.reported = db.prepare(`SELECT COUNT(*) AS n FROM displays WHERE season = ? AND status = 'approved' AND report_count > 0`).get(season).n;
+    counts.edited = db.prepare(`SELECT COUNT(*) AS n FROM displays WHERE season = ? AND status = 'approved' AND edited_at IS NOT NULL`).get(season).n;
     const seasons = db.prepare('SELECT DISTINCT season FROM displays ORDER BY season DESC').all().map((r) => r.season);
     if (!seasons.includes(currentSeason())) seasons.unshift(currentSeason());
     return { season, currentSeason: currentSeason(), seasons, counts };
@@ -51,7 +56,9 @@ export default async function adminRoutes(app) {
     const season = Number(request.query.season) || currentSeason();
     let rows;
     const select = `SELECT d.*, u.email AS reviewer_email FROM displays d LEFT JOIN users u ON u.id = d.reviewed_by`;
-    if (view === 'reported') {
+    if (view === 'edited') {
+      rows = db.prepare(`${select} WHERE d.season = ? AND d.status = 'approved' AND d.edited_at IS NOT NULL ORDER BY d.edited_at ASC`).all(season);
+    } else if (view === 'reported') {
       rows = db.prepare(`${select} WHERE d.season = ? AND d.status = 'approved' AND d.report_count > 0 ORDER BY d.report_count DESC, d.created_at DESC`).all(season);
     } else if (STATUSES.includes(view)) {
       const order = view === 'pending' ? 'ASC' : 'DESC';
@@ -77,6 +84,7 @@ export default async function adminRoutes(app) {
           street: { type: 'string', minLength: 3, maxLength: 120 },
           clearReports: { type: 'boolean' },
           relist: { type: 'boolean' },
+          clearEdited: { type: 'boolean' },
         },
         additionalProperties: false,
       },
@@ -86,7 +94,7 @@ export default async function adminRoutes(app) {
     const existing = db.prepare('SELECT * FROM displays WHERE id = ?').get(id);
     if (!existing) return reply.code(404).send({ error: 'That display no longer exists.' });
 
-    const { status, title, description, street, clearReports, relist } = request.body;
+    const { status, title, description, street, clearReports, relist, clearEdited } = request.body;
     transaction(() => {
       if (title !== undefined) db.prepare('UPDATE displays SET title = ? WHERE id = ?').run(title.trim(), id);
       if (description !== undefined) db.prepare('UPDATE displays SET description = ? WHERE id = ?').run(description.trim(), id);
@@ -100,6 +108,7 @@ export default async function adminRoutes(app) {
         db.prepare(`UPDATE displays SET season = ?, status = 'approved', reviewed_at = ?, reviewed_by = ? WHERE id = ?`)
           .run(currentSeason(), Date.now(), request.user.id, id);
       }
+      if (clearEdited || status === 'rejected') db.prepare('UPDATE displays SET edited_at = NULL WHERE id = ?').run(id);
       if (clearReports || relist) {
         db.prepare('DELETE FROM reports WHERE display_id = ?').run(id);
         db.prepare('UPDATE displays SET report_count = 0 WHERE id = ?').run(id);
@@ -107,6 +116,8 @@ export default async function adminRoutes(app) {
     });
 
     const row = db.prepare(`SELECT d.*, u.email AS reviewer_email FROM displays d LEFT JOIN users u ON u.id = d.reviewed_by WHERE d.id = ?`).get(id);
+    // First approval: tell the owner it's live (their email also has the edit link).
+    if (status === 'approved' && existing.status === 'pending') sendEditLinkQuietly(row, 'approved', request.log);
     return adminDisplay(row, []);
   });
 

@@ -5,7 +5,10 @@ import { savePhoto, deletePhoto, photoUrls, PhotoError } from '../images.js';
 import { searchPlaces, reverseGeocode, reverseAddress, GeoBusyError } from '../geo.js';
 import { verifyTurnstile } from '../turnstile.js';
 import { clientIp } from '../util.js';
-import { ratingSummaries, ratingSummary, NO_RATING } from './ratings.js';
+import { readForm } from '../multipart.js';
+import { canEmail } from '../mailer.js';
+import { EMAIL_RE, newNonce, sendEditLinkQuietly } from '../editlinks.js';
+import { ratingSummaries, ratingSummary, NO_RATING, visitCounts, visitCount } from './ratings.js';
 import {
   RELATIONSHIPS, DISPLAY_TYPES, FEATURES, STATES, cleanText, parseDetails, detailsFromRow, FieldError,
 } from '../fields.js';
@@ -41,6 +44,7 @@ export default async function publicRoutes(app) {
     maxUploadMb: config.maxUploadMb,
     tiles: config.tiles,
     form: { relationships: RELATIONSHIPS, displayTypes: DISPLAY_TYPES, features: FEATURES, states: STATES },
+    emailEnabled: canEmail(),
   }));
 
   app.get('/api/displays', async (request, reply) => {
@@ -49,14 +53,18 @@ export default async function publicRoutes(app) {
     `).all(currentSeason());
     reply.header('Cache-Control', 'public, max-age=30');
     const ratings = ratingSummaries();
-    return { season: currentSeason(), displays: rows.map((r) => ({ ...publicDisplay(r), rating: ratings.get(r.id) || NO_RATING })) };
+    const visits = visitCounts();
+    return {
+      season: currentSeason(),
+      displays: rows.map((r) => ({ ...publicDisplay(r), rating: ratings.get(r.id) || NO_RATING, visits: visits.get(r.id) || 0 })),
+    };
   });
 
   app.get('/api/displays/:id', async (request, reply) => {
     const row = db.prepare(`SELECT * FROM displays WHERE id = ? AND status = 'approved' AND season = ?`)
       .get(Number(request.params.id), currentSeason());
     if (!row) return reply.code(404).send({ error: 'That display isn’t on the map.' });
-    return { ...publicDisplay(row), rating: ratingSummary(row.id) };
+    return { ...publicDisplay(row), rating: ratingSummary(row.id), visits: visitCount(row.id) };
   });
 
   app.get('/api/geocode', {
@@ -94,27 +102,9 @@ export default async function publicRoutes(app) {
   app.post('/api/displays', {
     config: { rateLimit: { max: 6, timeWindow: '1 hour' } },
   }, async (request, reply) => {
-    const fields = {};
-    let photoBuffer = null;
-
-    try {
-      for await (const part of request.parts()) {
-        if (part.type === 'file') {
-          if (part.fieldname === 'photo' && !photoBuffer) photoBuffer = await part.toBuffer();
-          else part.file.resume();
-        } else {
-          fields[part.fieldname] = part.value;
-        }
-      }
-    } catch (err) {
-      if (err.code === 'FST_REQ_FILE_TOO_LARGE') {
-        return reply.code(413).send({ error: `That photo is too large. Use one under ${config.maxUploadMb} MB.` });
-      }
-      if (err.code === 'FST_INVALID_MULTIPART_CONTENT_TYPE') {
-        return reply.code(400).send({ error: 'Send the form as multipart/form-data.' });
-      }
-      throw err;
-    }
+    const form = await readForm(request, reply);
+    if (!form) return reply;
+    const { fields, photoBuffer } = form;
 
     const ip = clientIp(request);
     if (!(await verifyTurnstile(fields['cf-turnstile-response'], ip))) {
@@ -134,6 +124,11 @@ export default async function publicRoutes(app) {
       if (err instanceof FieldError) return reply.code(400).send({ error: err.message, field: err.field });
       throw err;
     }
+    const ownerEmail = cleanText(fields.ownerEmail, 200).toLowerCase();
+    if (ownerEmail && !EMAIL_RE.test(ownerEmail)) {
+      return reply.code(400).send({ error: 'That email address doesn’t look right.', field: 'ownerEmail' });
+    }
+    const withEmail = Boolean(ownerEmail && details.relationship === 'owner' && canEmail());
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inAustralia(lat, lng)) {
       return reply.code(400).send({ error: 'Put the pin on the display’s location in Australia.', field: 'location' });
     }
@@ -166,6 +161,8 @@ export default async function publicRoutes(app) {
       photo_lqip: photo.placeholder,
       season: currentSeason(),
       submitter_hash: hashIp(ip),
+      owner_email: withEmail ? ownerEmail : null,
+      edit_nonce: withEmail ? newNonce() : null,
       created_at: Date.now(),
     };
     try {
@@ -173,7 +170,8 @@ export default async function publicRoutes(app) {
       const { lastInsertRowid } = db.prepare(
         `INSERT INTO displays (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
       ).run(...Object.values(row));
-      return reply.code(201).send({ id: Number(lastInsertRowid), status: 'pending' });
+      if (withEmail) sendEditLinkQuietly({ ...row, id: Number(lastInsertRowid) }, 'submitted', request.log);
+      return reply.code(201).send({ id: Number(lastInsertRowid), status: 'pending', emailed: withEmail });
     } catch (err) {
       await deletePhoto(photo.id);
       throw err;

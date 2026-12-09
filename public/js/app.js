@@ -1,7 +1,7 @@
 import { h, api, icon } from './dom.js';
 import { mountFestoon, bulbMarkup, colorFor } from './lights.js';
 import { photoEl } from './photo.js';
-import { detailSections, liveStatus, addressText } from './details.js';
+import { detailSections, liveStatus, addressText, areaPath } from './details.js';
 
 const AU_BOUNDS = [[-43.7, 113.2], [-10.6, 153.7]];
 const LIST_LIMIT = 50;
@@ -37,6 +37,8 @@ const state = {
   youMarker: null,
   turnstileWidget: null,
   myRatings: {},
+  myVisits: new Set(),
+  topSuburb: '',
   topState: '',
 };
 
@@ -275,11 +277,14 @@ function openDetail(id, { fly = true } = {}) {
     h('p', { class: 'place' }, d.street ? addressText(d) : placeText(d)),
     status.label ? h('p', { class: `live live--${status.state}` }, status.label) : null,
     ratingBlock(d),
+    visitBlock(d),
     h('div', { class: 'detail-actions' },
       h('a', { class: 'btn btn-primary', href: directionsUrl(d), target: '_blank', rel: 'noopener' }, icon('car'), 'Directions'),
       h('button', { class: 'btn', type: 'button', onclick: () => share(d) }, icon('share'), 'Share')),
     detailSections(d, state.config.form),
     d.description ? h('section', { class: 'detail-block' }, h('h3', null, 'More info'), h('p', { class: 'desc' }, d.description)) : null,
+    d.suburb && d.state ? h('p', { class: 'area-link' },
+      h('a', { href: areaPath(d.state, d.suburb) }, `More Christmas lights in ${d.suburb}`)) : null,
     reportBtn,
     reportSlot,
   ));
@@ -396,32 +401,89 @@ function ratingBlock(d) {
   api(`/api/displays/${d.id}`).then((fresh) => {
     if (!fresh?.rating || !summary.isConnected) return;
     d.rating = fresh.rating;
+    if (typeof fresh.visits === 'number' && fresh.visits !== d.visits) {
+      d.visits = fresh.visits;
+      const c = summary.closest('.detail')?.querySelector('.visit-count');
+      if (c) c.textContent = beenText(d.visits);
+    }
     show();
   }).catch(() => {});
   return h('section', { class: 'rating' }, summary, picker, note);
 }
 
-async function loadMyRatings() {
+async function loadMine() {
   try {
-    state.myRatings = (await api('/api/ratings/mine')).ratings || {};
+    const mine = await api('/api/mine');
+    state.myRatings = mine.ratings || {};
+    state.myVisits = new Set(mine.visits || []);
   } catch {
     state.myRatings = {};
+    state.myVisits = new Set();
   }
 }
 
+// ---------- "I've been" ----------
+const beenText = (n) => (n ? `${n.toLocaleString()} ${n === 1 ? 'person has' : 'people have'} been` : 'Be the first to say you’ve been');
+
+function visitBlock(d) {
+  const count = h('span', { class: 'visit-count' });
+  const btn = h('button', { class: 'btn visit-btn', type: 'button' });
+  function show() {
+    const been = state.myVisits.has(d.id);
+    btn.setAttribute('aria-pressed', String(been));
+    btn.replaceChildren(icon(been ? 'check' : 'pin'), been ? 'I’ve been' : 'I’ve been here');
+    count.textContent = beenText(d.visits || 0);
+  }
+  btn.addEventListener('click', async () => {
+    const been = state.myVisits.has(d.id);
+    btn.disabled = true;
+    try {
+      const res = await api(`/api/displays/${d.id}/visit`, { method: been ? 'DELETE' : 'POST' });
+      d.visits = res.count;
+      if (res.visited) state.myVisits.add(d.id); else state.myVisits.delete(d.id);
+      if (res.visited) toast('Thanks! Counted your visit.');
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      btn.disabled = false;
+      show();
+    }
+  });
+  show();
+  return h('div', { class: 'visit' }, btn, count);
+}
+
 // ---------- Leaderboard ----------
-async function openLeaderboard(stateFilter = state.topState) {
+async function openLeaderboard(stateFilter = state.topState, suburbFilter = stateFilter === state.topState ? state.topSuburb : '') {
   setMode('top');
   setActive(null);
   state.topState = stateFilter;
+  state.topSuburb = stateFilter ? suburbFilter : '';
+  suburbFilter = state.topSuburb;
   state.returnTo = null;
-  history.replaceState(null, '', stateFilter ? `/?top=${stateFilter}` : '/?top');
+  const qs = new URLSearchParams();
+  if (stateFilter) qs.set('top', stateFilter);
+  if (suburbFilter) qs.set('suburb', suburbFilter);
+  history.replaceState(null, '', stateFilter ? `/?${qs}` : '/?top');
   document.title = 'Top rated · Lights Down Under';
 
   const filter = h('select', { class: 'input top-filter', 'aria-label': 'Show displays in' },
     h('option', { value: '' }, 'All of Australia'),
     (state.config.form?.states || []).map((s) => h('option', { value: s, selected: s === stateFilter }, s)));
-  filter.addEventListener('change', () => openLeaderboard(filter.value));
+  filter.addEventListener('change', () => openLeaderboard(filter.value, ''));
+
+  // Suburbs with displays in the chosen state, busiest first.
+  const suburbCounts = new Map();
+  for (const d of state.displays) {
+    if (d.state === stateFilter && d.suburb) suburbCounts.set(d.suburb, (suburbCounts.get(d.suburb) || 0) + 1);
+  }
+  const suburbs = [...suburbCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
+  const suburbSelect = stateFilter && suburbs.length ? h('select', { class: 'input top-filter', 'aria-label': 'Suburb or town' },
+    h('option', { value: '' }, `All of ${stateFilter}`),
+    suburbs.map((name) => h('option', { value: name, selected: name === suburbFilter }, name))) : null;
+  suburbSelect?.addEventListener('change', () => openLeaderboard(stateFilter, suburbSelect.value));
+  const pageLink = stateFilter ? h('p', { class: 'area-link' },
+    h('a', { href: areaPath(stateFilter, suburbFilter || null) }, suburbFilter ? `See the ${suburbFilter} page` : `See the ${stateFilter} page`)) : null;
   const listSlot = h('div', { class: 'top-list', 'aria-busy': 'true' }, h('p', { class: 'panel-sub' }, 'Loading…'));
   const heading = h('h2', { class: 'panel-title', tabindex: '-1' }, 'Top rated this Christmas');
 
@@ -429,18 +491,22 @@ async function openLeaderboard(stateFilter = state.topState) {
     h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeLeaderboard }, icon('back'), 'Map'),
     heading,
     h('p', { class: 'panel-sub' }, 'Ranked by visitors’ stars. Displays with more ratings count for more.'),
-    filter,
+    h('div', { class: 'top-filters' }, filter, suburbSelect),
     listSlot,
+    pageLink,
   );
   heading.focus({ preventScroll: true });
 
   try {
-    const { entries } = await api(`/api/leaderboard${stateFilter ? `?state=${stateFilter}` : ''}`);
-    if (state.mode !== 'top' || state.topState !== stateFilter) return;
+    const q = new URLSearchParams();
+    if (stateFilter) q.set('state', stateFilter);
+    if (suburbFilter) q.set('suburb', suburbFilter);
+    const { entries } = await api(`/api/leaderboard${q.size ? `?${q}` : ''}`);
+    if (state.mode !== 'top' || state.topState !== stateFilter || state.topSuburb !== suburbFilter) return;
     listSlot.removeAttribute('aria-busy');
     if (!entries.length) {
       listSlot.replaceChildren(h('div', { class: 'empty' },
-        h('p', null, stateFilter ? `No rated displays in ${stateFilter} yet.` : 'No displays have been rated yet.'),
+        h('p', null, suburbFilter ? `No rated displays in ${suburbFilter} yet.` : stateFilter ? `No rated displays in ${stateFilter} yet.` : 'No displays have been rated yet.'),
         h('p', null, 'Open a display on the map and give it some stars.')));
       return;
     }
@@ -601,6 +667,12 @@ function openAdd() {
   const parking = input('parking', { maxlength: 120, placeholder: 'e.g. street parking, busy after 8pm' });
   const yearsRunning = input('yearsRunning', { type: 'number', min: 1, max: 99, inputmode: 'numeric' });
   const setupTime = input('setupTime', { maxlength: 60, placeholder: 'e.g. three weekends' });
+  const ownerEmail = input('ownerEmail', { type: 'email', maxlength: 200, autocomplete: 'email', inputmode: 'email', placeholder: 'you@example.com' });
+  const emailField = field('Email me a link to edit it later', ownerEmail, {
+    optional: true,
+    hint: 'So you can change your hours or photo, or take the display down. We only use it for that, and it’s never shown.',
+  });
+  emailField.hidden = true;
   const ownerExtras = h('div', { class: 'field-row' },
     field('Years running', yearsRunning, { optional: true }),
     field('Setup time', setupTime, { optional: true }));
@@ -630,6 +702,7 @@ function openAdd() {
       field('Accessibility', accessibility, { optional: true }),
       field('Parking', parking, { optional: true }),
       ownerExtras,
+      emailField,
       field('Anything else visitors should know?', desc, { optional: true }),
       turnstileSlot),
   };
@@ -657,6 +730,7 @@ function openAdd() {
   function refreshConditional() {
     radioField.hidden = !wantsRadio();
     ownerExtras.hidden = !isOwner();
+    emailField.hidden = !(isOwner() && state.config.emailEnabled);
     title.placeholder = isOwner() ? 'e.g. The Reindeer Paddock' : 'e.g. Reindeer house on Smith St';
   }
   form.addEventListener('change', refreshConditional);
@@ -835,6 +909,9 @@ function openAdd() {
       const n = Number(yearsRunning.value);
       if (!Number.isInteger(n) || n < 1 || n > 99) return ['Years running should be a whole number, like 5.', yearsRunning];
     }
+    if (id === 'extras' && !emailField.hidden && ownerEmail.value.trim() && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(ownerEmail.value.trim())) {
+      return ['That email address doesn’t look right.', ownerEmail];
+    }
     return null;
   }
 
@@ -916,11 +993,12 @@ function openAdd() {
       add('yearsRunning', isOwner() ? yearsRunning.value : '');
       add('setupTime', isOwner() ? setupTime.value : '');
       add('description', desc.value);
+      add('ownerEmail', emailField.hidden ? '' : ownerEmail.value);
       add('cf-turnstile-response', token);
       fd.append('photo', await shrinkForUpload(photoInput.files[0]));
-      await api('/api/displays', { method: 'POST', form: fd });
+      const res = await api('/api/displays', { method: 'POST', form: fd });
       if (previewUrl) URL.revokeObjectURL(previewUrl);
-      showSubmitted(isOwner());
+      showSubmitted(isOwner(), res.emailed);
     } catch (err) {
       const target = FIELD_STEP[err.field];
       if (target) showStep(STEPS.findIndex((s) => s.id === target), { focus: false });
@@ -942,13 +1020,14 @@ function cancelAdd() {
   renderBrowse();
 }
 
-function showSubmitted(isOwner) {
+function showSubmitted(isOwner, emailed) {
   clearPin();
   state.turnstileWidget = null;
   els.panel.classList.remove('is-form');
   els.panelBody.replaceChildren(h('div', { class: 'success' },
     h('h2', null, isOwner ? 'Thanks, your lights are in the queue' : 'Thanks for sharing this display'),
     h('p', null, 'A moderator will check it. Once it’s approved, it shows up on the map for everyone.'),
+    emailed ? h('p', null, 'We’ve emailed you a link to edit it later. We’ll email again when it’s live.') : null,
     h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { setMode('browse'); renderBrowse(); } }, 'Back to the map'),
   ));
 }
@@ -1062,10 +1141,10 @@ try {
   els.panelBody.replaceChildren(h('div', { class: 'empty' }, h('p', null, err.message)));
 }
 
-await loadMyRatings();
+await loadMine();
 const params = new URLSearchParams(location.search);
 const deepLink = Number(params.get('d'));
-if (params.has('top')) openLeaderboard(String(params.get('top') || '').toUpperCase());
+if (params.has('top')) openLeaderboard(String(params.get('top') || '').toUpperCase(), params.get('suburb') || '');
 if (deepLink) {
   if (state.byId.has(deepLink)) {
     const d = state.byId.get(deepLink);

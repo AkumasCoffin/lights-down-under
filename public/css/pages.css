@@ -1,0 +1,122 @@
+/* State and suburb pages: a readable night-time listing under the same string of lights. */
+html, body.page { height: auto; }
+body.page { min-height: 100%; display: flex; flex-direction: column; }
+
+.page-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: calc(var(--topbar-h) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 16px 0;
+  border-bottom: 1px solid rgba(255, 244, 221, 0.06);
+}
+.page-top .wordmark {
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  white-space: nowrap;
+  margin-right: auto;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.page-main {
+  flex: 1;
+  width: min(100% - 32px, 880px);
+  margin: 0 auto;
+  padding: 72px 0 48px;
+}
+
+.crumbs { color: var(--ink-3); font-size: 0.9375rem; margin-bottom: 10px; }
+.crumbs a { color: var(--ink-2); }
+.page-main h1 {
+  font-size: clamp(2.2rem, 6vw, 3.6rem);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  margin: 0 0 14px;
+  text-wrap: balance;
+}
+.lede { font-size: 1.125rem; color: var(--ink-2); max-width: 60ch; margin: 0 0 8px; }
+.lede a, .page-foot a { color: var(--amber); }
+.page-main h2 { font-size: 1.375rem; font-weight: 750; margin: 44px 0 16px; }
+
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.card {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 18px;
+  padding: 12px;
+  border-radius: var(--radius-panel);
+  background: var(--night-2);
+  border: 1px solid var(--line);
+}
+.card-photo { display: block; align-self: start; }
+.card-photo .photo { aspect-ratio: 4 / 3 !important; border-radius: 14px; }
+.card-photo .photo img { width: 100%; height: 100%; object-fit: cover; }
+.card-body { position: relative; display: grid; align-content: start; gap: 2px; padding: 4px 4px 4px 0; min-width: 0; }
+.card-body h3 { font-size: 1.3rem; font-weight: 750; line-height: 1.2; margin: 0 0 2px; padding-right: 48px; }
+.card-body h3 a { color: var(--ink); text-decoration: none; }
+.card-body h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.card-body p { margin: 0; color: var(--ink-2); }
+.card-address { color: var(--ink) !important; margin-bottom: 6px !important; }
+.card-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px !important; color: var(--ink) !important; }
+.stat-rating span { color: var(--amber); }
+.card-actions { margin-top: 12px !important; }
+
+.rank {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ink-3);
+}
+.rank-1 { color: var(--amber); text-shadow: 0 0 14px rgba(255, 181, 71, 0.8); font-size: 2.2rem; }
+.rank-2 { color: var(--green); text-shadow: 0 0 12px color-mix(in srgb, var(--green) 70%, transparent); font-size: 2rem; }
+.rank-3 { color: var(--red); text-shadow: 0 0 12px color-mix(in srgb, var(--red) 70%, transparent); font-size: 1.85rem; }
+
+.area-links { list-style: none; margin: 0; padding: 0; columns: 3 200px; column-gap: 24px; }
+.area-links li { break-inside: avoid; padding: 5px 0; display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
+.area-links a { color: var(--ink); }
+.area-links span { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+.page-foot {
+  width: min(100% - 32px, 880px);
+  margin: 0 auto;
+  padding: 24px 0 40px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+}
+
+@media (max-width: 640px) {
+  .page-top .wordmark { font-size: 1.35rem; }
+  .page-top .btn { min-height: 38px; padding: 0 14px; }
+  .card { grid-template-columns: 1fr; }
+  .card-photo .photo { aspect-ratio: 16 / 9 !important; }
+}
+
+/* ---------- Owner edit page ---------- */
+.edit-main { max-width: 640px; }
+.edit-main h1 { font-size: clamp(2rem, 5vw, 2.8rem); }
+.edit-form { gap: 8px; margin-top: 12px; }
+.edit-section { display: grid; gap: 14px; padding: 22px 0; border-top: 1px solid var(--line); }
+.edit-section h2 { margin: 0 !important; font-size: 1.25rem; }
+.edit-section .photo--preview { max-width: 360px; }
+.edit-actions { position: sticky; bottom: 0; padding: 14px 0; background: linear-gradient(transparent, var(--night) 30%); }
+.danger-zone { margin-top: 24px; }
+.danger-zone p { color: var(--ink-2); margin: 0; }
+.danger-zone .btn { justify-self: start; border-color: rgba(255, 138, 141, 0.5); }
+.resend-form { max-width: 440px; margin-top: 8px; }
+.page .toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10;
+  padding: 12px 18px; border-radius: 14px; background: var(--ink); color: var(--night); font-weight: 600;
+  box-shadow: var(--shadow);
+}

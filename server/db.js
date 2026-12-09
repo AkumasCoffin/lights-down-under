@@ -106,6 +106,25 @@ const migrations = [
   CREATE INDEX ratings_season ON ratings(season, display_id);
   CREATE INDEX ratings_ip ON ratings(display_id, season, ip_hash);
   `,
+  // 4: "I've been" visits, and owner edit links
+  `
+  CREATE TABLE visits (
+    id         INTEGER PRIMARY KEY,
+    display_id INTEGER NOT NULL REFERENCES displays(id) ON DELETE CASCADE,
+    season     INTEGER NOT NULL,
+    voter_hash TEXT NOT NULL,
+    ip_hash    TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    UNIQUE (display_id, season, voter_hash)
+  );
+  CREATE INDEX visits_season ON visits(season, display_id);
+  CREATE INDEX visits_ip ON visits(display_id, season, ip_hash);
+
+  ALTER TABLE displays ADD COLUMN owner_email TEXT;      -- only for sending the edit link; never shown
+  ALTER TABLE displays ADD COLUMN edit_nonce  TEXT;      -- edit link = HMAC(salt, id + nonce); change it to revoke
+  ALTER TABLE displays ADD COLUMN edited_at   INTEGER;   -- set when an owner edits a live display, until a moderator checks it
+  CREATE INDEX displays_owner_email ON displays(owner_email);
+  `,
 ];
 
 const { user_version: version } = db.prepare('PRAGMA user_version').get();

@@ -13,6 +13,7 @@ const logoutBtn = document.getElementById('logoutBtn');
 const VIEWS = [
   { id: 'pending', label: 'Waiting for review' },
   { id: 'reported', label: 'Reported' },
+  { id: 'edited', label: 'Edited by owner' },
   { id: 'approved', label: 'On the map' },
   { id: 'rejected', label: 'Taken down' },
   { id: 'settings', label: 'Accounts' },
@@ -195,12 +196,14 @@ function reviewCard(d) {
     approve: h('button', { class: 'btn btn-approve', type: 'button', onclick: () => act({ status: 'approved' }, `“${d.title}” is now on the map.`) }, 'Approve'),
     reject: h('button', { class: 'btn', type: 'button', onclick: () => act({ status: 'rejected' }, `“${d.title}” was taken down.`) }, state.view === 'pending' ? 'Reject' : 'Take down'),
     keep: h('button', { class: 'btn btn-approve', type: 'button', onclick: () => act({ clearReports: true }, `Reports on “${d.title}” were dismissed.`) }, 'Keep on map'),
+    seen: h('button', { class: 'btn btn-approve', type: 'button', onclick: () => act({ clearEdited: true }, `Checked the changes to “${d.title}”.`) }, 'Looks fine'),
     relist: h('button', { class: 'btn btn-approve', type: 'button', onclick: () => act({ relist: true }, `“${d.title}” is on this season’s map.`) }, 'Put on this season’s map'),
   };
 
   const actionSets = {
     pending: [buttons.approve, buttons.reject, editBtn, deleteBtn],
     reported: [buttons.keep, buttons.reject, editBtn, deleteBtn],
+    edited: [buttons.seen, buttons.reject, editBtn, deleteBtn],
     approved: [isOldSeason ? buttons.relist : null, buttons.reject, editBtn, deleteBtn],
     rejected: [isOldSeason ? buttons.relist : buttons.approve, editBtn, deleteBtn],
   };
@@ -213,7 +216,10 @@ function reviewCard(d) {
     h('p', { class: 'meta' }, placeText(d), ' – ', h('a', { href: osm, target: '_blank', rel: 'noopener' }, 'see the location')),
     h('div', { class: 'review-details' }, detailSections(d, state.form)),
     descEl ? h('div', { class: 'detail-block' }, h('h3', null, 'More info'), descEl) : null,
-    h('p', { class: 'meta' }, `Submitted ${ago(d.createdAt)}`, d.reviewedBy ? `, reviewed by ${d.reviewedBy}` : '', d.rating?.count ? `. Rated ${d.rating.avg.toFixed(1)} from ${d.rating.count} ${d.rating.count === 1 ? 'rating' : 'ratings'}` : ''),
+    h('p', { class: 'meta' }, `Submitted ${ago(d.createdAt)}`, d.reviewedBy ? `, reviewed by ${d.reviewedBy}` : '', d.rating?.count ? `. Rated ${d.rating.avg.toFixed(1)} from ${d.rating.count} ${d.rating.count === 1 ? 'rating' : 'ratings'}` : '',
+      d.visits ? `. ${d.visits} ${d.visits === 1 ? 'person has' : 'people have'} been` : '',
+      d.editedAt ? `. Owner edited it ${ago(d.editedAt)}` : '',
+      d.ownerCanEdit ? '. The owner has an edit link' : ''),
     d.reports?.length ? h('ul', { class: 'reports' }, d.reports.map((r) => h('li', null, r.reason, r.note ? h('small', null, `“${r.note}”`) : null, h('small', null, ago(r.createdAt))))) : null,
   );
   const actions = h('div', { class: 'review-actions' }, actionSets[state.view]);
