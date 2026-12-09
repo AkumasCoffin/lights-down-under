@@ -543,3 +543,15 @@ test('yard sign QR code points at the display', async () => {
   assert.match(res.body, /^<svg/);
   assert.equal((await app.inject({ url: '/qr/999999.svg' })).statusCode, 404);
 });
+
+test('privacy policy and terms pages render and are linked', async () => {
+  for (const [url, heading] of [['/privacy', 'Privacy policy'], ['/terms', 'Terms of use']]) {
+    const res = await app.inject({ url });
+    assert.equal(res.statusCode, 200);
+    assert.match(res.headers['content-type'], /text\/html/);
+    assert.match(res.body, new RegExp(`<h1>${heading}</h1>`));
+    assert.match(res.body, /href="\/terms"/);
+    assert.match(res.body, /href="\/privacy"/);
+  }
+  assert.match((await app.inject({ url: '/sitemap.xml' })).body, /\/privacy<\/loc>/);
+});

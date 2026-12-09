@@ -12,6 +12,7 @@ import { storage } from '../storage.js';
 import { DISPLAY_TYPES, STATES, detailsFromRow } from '../fields.js';
 import { rankedDisplays, averageOf, ratingSummaries, visitCounts } from './ratings.js';
 import { listStreets } from '../streets.js';
+import { privacyBody, termsBody } from '../legal.js';
 import { hoursText, datesText, addressText, slugify, areaPath } from '../../public/js/format.js';
 
 export const STATE_NAMES = {
@@ -142,6 +143,7 @@ ${body}
   </main>
   <footer class="page-foot">
     <p>Lights Down Under is a free map of Christmas light displays across Australia. <a href="/">Add your lights</a> so people can find them.</p>
+    <p class="foot-links"><a href="/terms">Terms of use</a> <a href="/privacy">Privacy policy</a></p>
   </footer>
 </body>
 </html>`;
@@ -329,9 +331,15 @@ export default async function pageRoutes(app) {
     return reply.type('text/html; charset=utf-8').header('Cache-Control', HTML_CACHE).send(suburbPage(state, suburb));
   });
 
+  const legalPage = (title, description, pathname, body) => async (request, reply) => reply
+    .type('text/html; charset=utf-8').header('Cache-Control', HTML_CACHE)
+    .send(layout({ title: `${title} · Lights Down Under`, description, canonical: abs(pathname), body: body() }));
+  app.get('/privacy', legalPage('Privacy policy', 'What Lights Down Under collects, why, and how to have it removed.', '/privacy', privacyBody));
+  app.get('/terms', legalPage('Terms of use', 'The rules for using Lights Down Under, adding displays and visiting them.', '/terms', termsBody));
+
   app.get('/sitemap.xml', async (request, reply) => {
     const season = currentSeason();
-    const urls = [abs('/')];
+    const urls = [abs('/'), abs('/terms'), abs('/privacy')];
     for (const state of STATES) {
       const suburbs = suburbsIn(state, season);
       if (!suburbs.length) continue;

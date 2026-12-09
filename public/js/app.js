@@ -298,6 +298,8 @@ function renderBrowse() {
       body.push(h('p', { class: 'more-note' }, `Showing the ${LIST_LIMIT} closest. Zoom in to see the rest.`));
     }
   }
+  body.push(h('p', { class: 'panel-legal' },
+    h('a', { href: '/terms' }, 'Terms of use'), h('a', { href: '/privacy' }, 'Privacy policy')));
   els.panelBody.replaceChildren(...body);
 }
 
@@ -1077,7 +1079,10 @@ function openAdd() {
       ownerExtras,
       emailField,
       field('Anything else visitors should know?', desc, { optional: true }),
-      turnstileSlot),
+      turnstileSlot,
+      h('p', { class: 'legal-note' }, 'By submitting, you agree to the ',
+        h('a', { href: '/terms', target: '_blank' }, 'terms of use'), ' and confirm you can share this photo. The ',
+        h('a', { href: '/privacy', target: '_blank' }, 'privacy policy'), ' explains what’s shown publicly.')),
   };
 
   const progress = h('ol', { class: 'steps', 'aria-label': 'Progress' },

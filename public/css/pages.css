@@ -94,6 +94,21 @@ body.page { min-height: 100%; display: flex; flex-direction: column; }
   border-top: 1px solid var(--line);
   color: var(--ink-3);
 }
+.foot-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; font-size: 0.9375rem; }
+.page-foot .foot-links a { color: var(--ink-2); }
+
+/* Privacy policy and terms: long-form reading text. */
+.legal { max-width: 68ch; }
+.legal .legal-updated { color: var(--ink-3); font-size: 0.9375rem; margin: 0 0 8px; }
+.legal h2 { scroll-margin-top: 16px; }
+.legal h3 { font-size: 1.0625rem; font-weight: 700; margin: 26px 0 8px; }
+.legal p, .legal li { color: var(--ink-2); line-height: 1.6; }
+.legal p { margin: 0 0 12px; }
+.legal ul { margin: 0 0 12px; padding-left: 1.25em; }
+.legal li + li { margin-top: 8px; }
+.legal strong { color: var(--ink); }
+.legal a { color: var(--amber); }
+.legal code { font-size: 0.9em; padding: 1px 5px; border-radius: 4px; background: var(--night-2); border: 1px solid var(--line); }
 
 @media (max-width: 640px) {
   .page-top .wordmark { font-size: 1.35rem; }
