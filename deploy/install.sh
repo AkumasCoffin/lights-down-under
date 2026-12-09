@@ -42,7 +42,13 @@ ask() { # ask "Question" default -> echoes answer
   printf '%s' "${answer:-$default}"
 }
 
-as_app() { runuser -u "$APP_USER" -- env HOME="$BASE_DIR" "$@"; }
+NODE_DIR="$BASE_DIR/node"   # private Node, only used when the system one is too old
+NODE_BIN=""                 # set in the Node step
+# Runs a command as the app user, with the Node we picked first on PATH (npm needs it).
+as_app() { runuser -u "$APP_USER" -- env HOME="$BASE_DIR" PATH="$(dirname "$NODE_BIN"):$PATH" "$@"; }
+
+# Runs pm2 with the Node it was installed with (nvm keeps them side by side).
+pm2_cmd() { env PATH="$(dirname "$PM2_BIN"):$(dirname "$NODE_BIN"):$PATH" "$PM2_BIN" "$@"; }
 
 # Installer output goes to a log; if anything fails, show where and the end of the log.
 LOG=/var/log/ldu-install.log
@@ -72,36 +78,68 @@ if (( FRESH )); then bold "Installing Lights Down Under"; else bold "Updating Li
 
 # ---------------------------------------------------------------------------
 step "Node.js and git"
-node_ok() {
-  command -v node >/dev/null && node -e '
+# Lights Down Under needs Node 22.13+. If the server's own Node is older, we don't touch it (other
+# apps may depend on it): we put an official Node build in $NODE_DIR just for this app instead.
+node_ok() { # node_ok /path/to/node
+  [[ -x $1 ]] && "$1" -e '
     const [a, b] = process.versions.node.split(".").map(Number);
-    process.exit(a > 22 || (a === 22 && b >= 13) ? 0 : 1)'
+    process.exit(a > 22 || (a === 22 && b >= 13) ? 0 : 1)' 2>/dev/null
 }
 if ! command -v git >/dev/null || ! command -v curl >/dev/null; then
   echo "    Installing git and curl…"
   quiet apt-get update
   quiet env DEBIAN_FRONTEND=noninteractive apt-get install -y git curl ca-certificates
 fi
-if node_ok; then
-  ok "Node $(node -v) already installed"
-else
-  echo "    Installing Node.js $NODE_MAJOR from NodeSource…"
-  setup=$(mktemp)
-  curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" -o "$setup"
-  quiet bash "$setup"
-  rm -f "$setup"
-  quiet env DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs
-  node_ok || die "Node.js install failed."
-  ok "Installed Node $(node -v)"
+
+# An earlier version of this script added the NodeSource apt repo, which can't install over Ubuntu's
+# own nodejs/libnode-dev packages. If that's what happened, take the repo back out so 'apt upgrade'
+# doesn't keep failing on it.
+if compgen -G '/etc/apt/sources.list.d/nodesource.*' >/dev/null \
+   && ! dpkg-query -W -f='${Version}' nodejs 2>/dev/null | grep -q nodesource; then
+  rm -f /etc/apt/sources.list.d/nodesource.* /etc/apt/preferences.d/nodejs /etc/apt/preferences.d/nsolid
+  quiet apt-get update || true
+  ok "Removed the NodeSource apt repo an earlier run added (your system Node is untouched)"
 fi
-NODE_BIN="$(command -v node)"
+
+system_node=$(command -v node || true)
+if [[ -n $system_node ]] && node_ok "$system_node"; then
+  NODE_BIN=$system_node
+  ok "Using the system Node $("$NODE_BIN" -v)"
+elif node_ok "$NODE_DIR/bin/node"; then
+  NODE_BIN="$NODE_DIR/bin/node"
+  ok "Using Node $("$NODE_BIN" -v) in $NODE_DIR"
+else
+  case "$(dpkg --print-architecture)" in
+    amd64) node_arch=x64 ;;
+    arm64) node_arch=arm64 ;;
+    *) die "No official Node build for $(dpkg --print-architecture). Install Node 22.13+ yourself, then run this again." ;;
+  esac
+  [[ -n $system_node ]] && echo "    System Node is $("$system_node" -v 2>/dev/null || echo unknown), too old. Leaving it alone for your other apps."
+  echo "    Downloading Node.js $NODE_MAJOR for this app only…"
+  dist="https://nodejs.org/dist/latest-v${NODE_MAJOR}.x"
+  sums=$(curl -fsSL "$dist/SHASUMS256.txt")
+  tarball=$(awk -v f="linux-${node_arch}.tar.gz" '$2 ~ f"$" {print $2}' <<<"$sums")
+  [[ -n $tarball ]] || die "Couldn't find a Node $NODE_MAJOR download for linux-$node_arch."
+  tmp=$(mktemp -d)
+  curl -fsSL "$dist/$tarball" -o "$tmp/$tarball"
+  (cd "$tmp" && grep " $tarball\$" <<<"$sums" | sha256sum -c --status -) || die "Node download failed its checksum."
+  mkdir -p "$BASE_DIR"
+  rm -rf "$NODE_DIR.new"
+  mkdir -p "$NODE_DIR.new"
+  tar -xzf "$tmp/$tarball" -C "$NODE_DIR.new" --strip-components=1 --no-same-owner
+  rm -rf "$tmp" "$NODE_DIR"
+  mv "$NODE_DIR.new" "$NODE_DIR"
+  NODE_BIN="$NODE_DIR/bin/node"
+  node_ok "$NODE_BIN" || die "The downloaded Node didn't run."
+  ok "Installed Node $("$NODE_BIN" -v) in $NODE_DIR (used only by this app)"
+fi
 
 # ---------------------------------------------------------------------------
 step "App user"
 if id -u "$APP_USER" >/dev/null 2>&1; then
   ok "User '$APP_USER' exists"
 else
-  useradd --system --create-home --home-dir "$BASE_DIR" --shell /usr/sbin/nologin "$APP_USER"
+  useradd --system --create-home --home-dir "$BASE_DIR" --shell /usr/sbin/nologin "$APP_USER" 2>/dev/null
   ok "Created system user '$APP_USER' (no login) with home $BASE_DIR"
 fi
 mkdir -p "$BASE_DIR"
@@ -160,11 +198,23 @@ PORT=$(grep -E '^PORT=' .env | cut -d= -f2 || true); PORT=${PORT:-3000}
 
 # ---------------------------------------------------------------------------
 step "pm2"
-if command -v pm2 >/dev/null; then
-  ok "pm2 $(pm2 -v 2>/dev/null | tail -1) already installed"
+# Use the pm2 you already have. A piped script doesn't load your shell profile, so look for one
+# installed through nvm or similar too.
+PM2_BIN=$(command -v pm2 || true)
+if [[ -z $PM2_BIN ]]; then
+  PM2_BIN=$(bash -lic 'command -v pm2' </dev/null 2>/dev/null | tail -n 1 || true)
+  [[ -x $PM2_BIN ]] || PM2_BIN=""
+fi
+if [[ -z $PM2_BIN ]]; then
+  PM2_BIN=$(ls -1d /root/.nvm/versions/node/*/bin/pm2 2>/dev/null | sort -V | tail -n 1 || true)
+fi
+if [[ -z $PM2_BIN ]]; then
+  quiet env PATH="$(dirname "$NODE_BIN"):$PATH" "$(dirname "$NODE_BIN")/npm" install -g pm2 --no-audit --no-fund --no-update-notifier --loglevel=error
+  PM2_BIN="$(dirname "$NODE_BIN")/pm2"
+  [[ -x /usr/local/bin/pm2 || $(dirname "$PM2_BIN") == /usr/bin ]] || ln -s "$PM2_BIN" /usr/local/bin/pm2
+  ok "Installed pm2 $(pm2_cmd -v 2>/dev/null | tail -1)"
 else
-  quiet npm install -g pm2 --no-audit --no-fund --no-update-notifier --loglevel=error
-  ok "Installed pm2 $(pm2 -v 2>/dev/null | tail -1)"
+  ok "Using pm2 $(pm2_cmd -v 2>/dev/null | tail -1) ($PM2_BIN)"
 fi
 
 # Clean up the systemd unit an earlier version of this script created, so two copies don't fight over the port.
@@ -175,8 +225,8 @@ if [[ -f /etc/systemd/system/$SERVICE.service ]]; then
   ok "Removed old systemd service"
 fi
 
-quiet env LDU_USER="$APP_USER" pm2 startOrReload ecosystem.config.cjs --update-env
-quiet pm2 save
+quiet env LDU_USER="$APP_USER" LDU_NODE="$NODE_BIN" pm2_cmd startOrReload ecosystem.config.cjs --update-env
+quiet pm2_cmd save
 
 healthy=0
 for _ in $(seq 1 30); do
@@ -188,7 +238,7 @@ if (( healthy )); then
   ok "pm2 status ldu  /  pm2 logs ldu"
 else
   warn "The app didn't respond on port $PORT. Recent logs:"
-  pm2 logs ldu --lines 30 --nostream || true
+  pm2_cmd logs ldu --lines 30 --nostream || true
   die "Fix the error above, then run this script again."
 fi
 if ! ls /etc/systemd/system/pm2-*.service >/dev/null 2>&1; then
@@ -211,10 +261,10 @@ if [[ $accounts == *'No accounts yet'* ]]; then
     if [[ -n $email ]]; then
       as_app "$NODE_BIN" --disable-warning=ExperimentalWarning scripts/user.js add "$email" --owner < /dev/tty
     else
-      warn "Skipped. Create one later with: cd $APP_DIR && runuser -u $APP_USER -- npm run user -- add you@example.com --owner"
+      warn "Skipped. Create one later with: cd $APP_DIR && runuser -u $APP_USER -- $NODE_BIN scripts/user.js add you@example.com --owner"
     fi
   else
-    warn "No accounts yet. Create one with: cd $APP_DIR && runuser -u $APP_USER -- npm run user -- add you@example.com --owner"
+    warn "No accounts yet. Create one with: cd $APP_DIR && runuser -u $APP_USER -- $NODE_BIN scripts/user.js add you@example.com --owner"
   fi
 else
   ok "Accounts already set up"

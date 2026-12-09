@@ -2,10 +2,16 @@
 //
 // When pm2 runs as root, the app itself runs as the unprivileged "ldu" user (uid/gid below),
 // so a bug in the app can't touch the rest of the server.
+const fs = require('node:fs');
 const path = require('node:path');
 
+// The installer puts a private Node in /opt/ldu/node when the server's own Node is too old.
+// Prefer LDU_NODE, then that private Node; otherwise pm2 uses whatever Node it runs on.
+const privateNode = path.resolve(__dirname, '../node/bin/node');
+const interpreter = process.env.LDU_NODE || (fs.existsSync(privateNode) ? privateNode : undefined);
+
 const user = process.env.LDU_USER || 'ldu';
-const runAsUser = process.getuid?.() === 0;
+const runAsUser = typeof process.getuid === 'function' && process.getuid() === 0;
 
 module.exports = {
   apps: [
@@ -14,6 +20,7 @@ module.exports = {
       script: 'server/index.js',
       cwd: __dirname,
       node_args: '--disable-warning=ExperimentalWarning',
+      ...(interpreter ? { interpreter } : {}),
       ...(runAsUser ? { uid: user, gid: user } : {}),
       env: {
         NODE_ENV: 'production',
