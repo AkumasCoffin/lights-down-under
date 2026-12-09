@@ -13,7 +13,7 @@
 #   7. Asks you to create the first owner account if there isn't one
 #
 # Override defaults with env vars, e.g.  LDU_PORT=3005 bash install.sh
-set -euo pipefail
+set -Eeuo pipefail
 
 REPO="${LDU_REPO:-https://github.com/AkumasCoffin/lights-down-under.git}"
 BRANCH="${LDU_BRANCH:-main}"
@@ -44,6 +44,24 @@ ask() { # ask "Question" default -> echoes answer
 
 as_app() { runuser -u "$APP_USER" -- env HOME="$BASE_DIR" "$@"; }
 
+# Installer output goes to a log; if anything fails, show where and the end of the log.
+LOG=/var/log/ldu-install.log
+quiet() { "$@" < /dev/null >> "$LOG" 2>&1; }
+on_error() {
+  printf '
+[31mError:[0m the step above failed (install.sh line %s). Last lines of %s:
+' "$1" "$LOG" >&2
+  tail -n 25 "$LOG" >&2 2>/dev/null || true
+  exit 1
+}
+
+# Everything runs inside main(), which is only called on the last line. With `curl | bash`,
+# bash reads the script from the pipe as it goes, and commands like apt-get can swallow the
+# rest of it from stdin; wrapping it means the whole script is read before anything runs.
+main() {
+trap 'on_error $LINENO' ERR
+: > "$LOG" 2>/dev/null || LOG=/dev/null
+
 # ---------------------------------------------------------------------------
 [[ $EUID -eq 0 ]] || die "Run this as root (e.g. with sudo)."
 command -v apt-get >/dev/null || die "This script supports Debian/Ubuntu (apt) only. See the README for manual steps."
@@ -60,15 +78,19 @@ node_ok() {
     process.exit(a > 22 || (a === 22 && b >= 13) ? 0 : 1)'
 }
 if ! command -v git >/dev/null || ! command -v curl >/dev/null; then
-  apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git curl ca-certificates >/dev/null 2>&1
+  echo "    Installing git and curl…"
+  quiet apt-get update
+  quiet env DEBIAN_FRONTEND=noninteractive apt-get install -y git curl ca-certificates
 fi
 if node_ok; then
   ok "Node $(node -v) already installed"
 else
   echo "    Installing Node.js $NODE_MAJOR from NodeSource…"
-  curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash - >/dev/null 2>&1
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs >/dev/null 2>&1
+  setup=$(mktemp)
+  curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" -o "$setup"
+  quiet bash "$setup"
+  rm -f "$setup"
+  quiet env DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs
   node_ok || die "Node.js install failed."
   ok "Installed Node $(node -v)"
 fi
@@ -101,7 +123,7 @@ fi
 cd "$APP_DIR"
 
 step "Dependencies"
-as_app npm ci --omit=dev --no-audit --no-fund --no-update-notifier --loglevel=error >/dev/null
+quiet as_app npm ci --omit=dev --no-audit --no-fund --no-update-notifier --loglevel=error
 ok "Installed"
 
 # ---------------------------------------------------------------------------
@@ -141,7 +163,7 @@ step "pm2"
 if command -v pm2 >/dev/null; then
   ok "pm2 $(pm2 -v 2>/dev/null | tail -1) already installed"
 else
-  npm install -g pm2 --no-audit --no-fund --no-update-notifier --loglevel=error >/dev/null
+  quiet npm install -g pm2 --no-audit --no-fund --no-update-notifier --loglevel=error
   ok "Installed pm2 $(pm2 -v 2>/dev/null | tail -1)"
 fi
 
@@ -153,8 +175,8 @@ if [[ -f /etc/systemd/system/$SERVICE.service ]]; then
   ok "Removed old systemd service"
 fi
 
-LDU_USER="$APP_USER" pm2 startOrReload ecosystem.config.cjs --update-env >/dev/null
-pm2 save >/dev/null
+quiet env LDU_USER="$APP_USER" pm2 startOrReload ecosystem.config.cjs --update-env
+quiet pm2 save
 
 healthy=0
 for _ in $(seq 1 30); do
@@ -219,3 +241,6 @@ fi
 
 printf '\n'
 bold "Done. To update later, run this script again."
+}
+
+main "$@"
