@@ -243,3 +243,12 @@ test('delete removes the photo files', async () => {
   assert.equal(res.statusCode, 200);
   assert.equal(fs.readdirSync(path.join(tmp, 'uploads')).filter((f) => f.startsWith(row.photo)).length, 0);
 });
+
+test('CF-Connecting-IP is only trusted from TRUSTED_PROXIES', async () => {
+  const { clientIp } = await import('../server/util.js');
+  const log = { warn() {} };
+  const req = (remoteAddress) => ({ socket: { remoteAddress }, headers: { 'cf-connecting-ip': '203.0.113.9' }, log });
+  assert.equal(clientIp(req('127.0.0.1')), '203.0.113.9');
+  assert.equal(clientIp(req('::ffff:127.0.0.1')), '203.0.113.9');
+  assert.equal(clientIp(req('192.168.1.50')), '192.168.1.50', 'spoofed header from an untrusted address is ignored');
+});

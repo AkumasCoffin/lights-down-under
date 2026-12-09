@@ -125,7 +125,16 @@ sudo systemctl restart cloudflared
 
 If you manage the tunnel from the Zero Trust dashboard instead: **Networks → Tunnels → your tunnel → Public hostname → Add**, with subdomain `ldu`, domain `forcequit.xyz`, and service `HTTP 127.0.0.1:3000`.
 
-> The app trusts the `CF-Connecting-IP` header for rate limiting, so keep `HOST=127.0.0.1`. Then the only way in is through the tunnel. If you ever expose the port directly, set `TRUST_CLOUDFLARE=false`.
+> The app reads each visitor's IP from the `CF-Connecting-IP` header for rate limiting, but only believes it from addresses in `TRUSTED_PROXIES` (default: this machine).
+
+**If cloudflared runs on a different machine**, the app has to listen on the network instead of only on itself. In `/opt/ldu/app/.env`:
+
+```
+HOST=0.0.0.0                       # or this server's LAN IP
+TRUSTED_PROXIES=192.168.1.20       # the cloudflared machine's IP
+```
+
+Then `pm2 restart ldu`, point the tunnel at `http://<this server's LAN IP>:3000`, and allow only the cloudflared machine to reach the port, e.g. `ufw allow from 192.168.1.20 to any port 3000 proto tcp` (and no general allow for 3000). Without `TRUSTED_PROXIES`, every visitor would share the tunnel machine's IP and one rate limit; the app logs a warning if that happens.
 
 ### 6. Backups
 

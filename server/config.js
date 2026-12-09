@@ -23,6 +23,9 @@ export const config = {
   dataDir: path.resolve(root, env.DATA_DIR || 'data'),
   // Only trust CF-Connecting-IP when the app is reachable solely through cloudflared.
   trustCloudflare: env.TRUST_CLOUDFLARE !== 'false',
+  // Addresses cloudflared connects from. CF-Connecting-IP is only believed from these, so nobody
+  // else who can reach the port can fake their IP. Add the tunnel machine's IP if it runs elsewhere.
+  trustedProxies: new Set((env.TRUSTED_PROXIES || '127.0.0.1,::1').split(',').map((s) => s.trim()).filter(Boolean)),
   turnstileSiteKey: env.TURNSTILE_SITE_KEY || '',
   turnstileSecret: env.TURNSTILE_SECRET || '',
   ipHashSalt: env.IP_HASH_SALT || 'dev-only-salt',
