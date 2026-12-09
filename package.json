@@ -1,0 +1,30 @@
+{
+  "name": "lights-down-under",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lights Down Under – a community map of Christmas light displays across Australia",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "user": "node --disable-warning=ExperimentalWarning scripts/user.js",
+    "backup": "node --disable-warning=ExperimentalWarning scripts/backup.js",
+    "og": "node scripts/make-og.js",
+    "seed:demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/multipart": "^10.1.9",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "fastify": "^5.12.8",
+    "leaflet": "^1.9.4",
+    "leaflet.markercluster": "^1.5.3",
+    "sharp": "^0.35.6"
+  }
+}

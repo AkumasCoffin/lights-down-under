@@ -1,0 +1,67 @@
+// Dev only: fills the database with sample approved displays so the map has something on it.
+//   DATA_DIR=./data-dev node scripts/seed-demo.js
+import sharp from 'sharp';
+import { db } from '../server/db.js';
+import { config, currentSeason } from '../server/config.js';
+import { savePhoto } from '../server/images.js';
+
+if (config.isProd) {
+  console.error('Refusing to seed demo data with NODE_ENV=production.');
+  process.exit(1);
+}
+
+const places = [
+  ['Reindeer Paddock', 'Tamworth', 'NSW', -31.0905, 150.9291],
+  ['Peel Street Sparkle', 'Tamworth', 'NSW', -31.0951, 150.9312],
+  ['The Gingerbread Cottage', 'East Tamworth', 'NSW', -31.0862, 150.9421],
+  ['Candy Cane Lane', 'Hillvue', 'NSW', -31.1082, 150.9104],
+  ['Santa’s Workshop', 'Parramatta', 'NSW', -33.8148, 151.0017],
+  ['Twelve Days Corner', 'Penrith', 'NSW', -33.7511, 150.6942],
+  ['Bondi Baubles', 'Bondi', 'NSW', -33.8915, 151.2767],
+  ['Star of Brunswick', 'Brunswick', 'VIC', -37.7667, 144.9613],
+  ['Frosty’s Front Yard', 'Frankston', 'VIC', -38.1440, 145.1230],
+  ['Lights on Logan', 'Logan Central', 'QLD', -27.6390, 153.1093],
+  ['Tinsel Town', 'Toowoomba', 'QLD', -27.5598, 151.9507],
+  ['Glenelg Glow', 'Glenelg', 'SA', -34.9800, 138.5150],
+  ['Hobart Holly House', 'Sandy Bay', 'TAS', -42.9060, 147.3240],
+  ['Freo Fairy Lights', 'Fremantle', 'WA', -32.0569, 115.7439],
+  ['Darwin Dazzler', 'Nightcliff', 'NT', -12.3820, 130.8510],
+  ['Canberra Carols', 'Kambah', 'ACT', -35.3830, 149.0590],
+];
+const palette = ['#ff5a5f', '#ffb547', '#4cd08a', '#5ab8ff', '#ff7bd5'];
+
+function demoPhotoSvg(i) {
+  const dots = Array.from({ length: 140 }, (_, n) => {
+    const x = (n * 97 + i * 31) % 1200;
+    const y = 120 + ((n * 53 + i * 17) % 520) * (n % 2 ? 1 : 0.6);
+    const c = palette[(n + i) % palette.length];
+    return `<circle cx="${x}" cy="${y}" r="${4 + (n % 5)}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${14 + (n % 7)}" fill="${c}" opacity="0.25"/>`;
+  }).join('');
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1d2b"/><stop offset="1" stop-color="#1d3e4f"/></linearGradient></defs>
+    <rect width="1200" height="800" fill="url(#g)"/>
+    <path d="M150 700 L150 420 L420 260 L690 420 L690 700 Z" fill="#081620"/>
+    <path d="M700 700 L700 470 L900 360 L1100 470 L1100 700 Z" fill="#0a1a26"/>
+    ${dots}
+  </svg>`);
+}
+
+const insert = db.prepare(`
+  INSERT INTO displays (title, description, lat, lng, suburb, state, photo, photo_w, photo_h, photo_lqip, status, season, created_at, reviewed_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?)
+`);
+
+for (const [i, [title, suburb, state, lat, lng]] of places.entries()) {
+  const jpeg = await sharp(demoPhotoSvg(i)).jpeg().toBuffer();
+  const photo = await savePhoto(jpeg);
+  const desc = i % 3 === 0 ? '' : 'On every night from 7:30pm until midnight. Music on 88.0 FM, gold coin donations go to the local hospital.';
+  insert.run(title, desc, lat, lng, suburb, state, photo.id, photo.width, photo.height, photo.placeholder, currentSeason(), Date.now() - i * 3600e3, Date.now());
+}
+// A couple waiting for review.
+for (const [title, suburb, state, lat, lng] of [['New one on Bridge St', 'West Tamworth', 'NSW', -31.0981, 150.9150], ['Uncle Rob’s Inflatables', 'Gungahlin', 'ACT', -35.1830, 149.1330]]) {
+  const photo = await savePhoto(await sharp(demoPhotoSvg(9)).jpeg().toBuffer());
+  db.prepare(`INSERT INTO displays (title, description, lat, lng, suburb, state, photo, photo_w, photo_h, photo_lqip, status, season, created_at)
+    VALUES (?, '', ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`).run(title, lat, lng, suburb, state, photo.id, photo.width, photo.height, photo.placeholder, currentSeason(), Date.now());
+}
+console.log(`Seeded ${places.length + 2} demo displays into ${config.dataDir}`);
+db.close();

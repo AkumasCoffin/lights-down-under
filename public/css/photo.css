@@ -1,0 +1,85 @@
+.photo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background-color: var(--night-3);
+  background-size: cover;
+  background-position: center;
+}
+/* Blur the tiny placeholder; it sits underneath until the real image has loaded. */
+.photo::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  background: inherit;
+  filter: blur(10px);
+  transform: scale(1.05);
+}
+.photo picture, .photo img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo img { opacity: 0; transition: opacity 0.3s ease; }
+.photo.is-loaded img { opacity: 1; }
+.photo.is-broken img { display: none; }
+
+.photo--sq { width: 64px; height: 64px; border-radius: 10px; flex: none; }
+.photo--preview { width: 100%; max-height: 60vh; }
+
+.photo-zoom {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  border-radius: inherit;
+}
+.photo-zoom:focus-visible { outline-offset: -4px; }
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: rgba(5, 14, 20, 0.92);
+  backdrop-filter: blur(6px);
+}
+.lightbox figure { margin: 0; }
+.lightbox-frame {
+  width: min(calc(100vw - 32px), 1600px);
+  max-height: calc(100dvh - 48px);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.lightbox-frame picture, .lightbox-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.lightbox-close {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--night-2);
+  cursor: pointer;
+}
+.lightbox-close svg { width: 22px; height: 22px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .photo img { transition: none; }
+}

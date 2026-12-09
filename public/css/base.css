@@ -1,0 +1,159 @@
+:root {
+  --night: #0f2230;
+  --night-2: #15303f;
+  --night-3: #1d3e4f;
+  --line: rgba(255, 244, 221, 0.13);
+  --ink: #fff4dd;
+  --ink-2: #b9c7bf;
+  --ink-3: #8aa096;
+  --amber: #ffb547;
+  --red: #ff5a5f;
+  --green: #4cd08a;
+  --blue: #5ab8ff;
+  --pink: #ff7bd5;
+  --wire: #24402f;
+  --danger: #ff8a8d;
+  --ok: #7fe3ad;
+
+  --font: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif;
+  --radius-panel: 20px;
+  --radius-control: 12px;
+  --shadow: 0 18px 50px rgba(3, 10, 16, 0.55);
+  --topbar-h: 64px;
+
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; height: 100%; }
+
+body {
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--night);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  font-stretch: 85%;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1.125rem; }
+
+p { margin: 0; }
+
+a { color: var(--amber); }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+
+:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+
+[hidden] { display: none !important; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  background: var(--night-3);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.btn:hover { background: #24495c; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+
+.btn-primary {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: #1b1405;
+  font-weight: 700;
+  box-shadow: 0 0 0 0 rgba(255, 181, 71, 0), 0 8px 24px rgba(255, 181, 71, 0.28);
+}
+.btn-primary:hover { background: #ffc469; }
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-2);
+  padding-inline: 0.5rem;
+}
+.btn-ghost:hover { background: rgba(255, 244, 221, 0.06); color: var(--ink); }
+
+.btn-danger { color: var(--danger); }
+
+.btn svg { width: 18px; height: 18px; flex: none; }
+
+/* ---------- Forms ---------- */
+.field { display: grid; gap: 0.35rem; }
+.field > span { font-weight: 600; }
+.field small { color: var(--ink-3); font-size: 0.875rem; }
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  background: rgba(3, 12, 18, 0.45);
+  color: var(--ink);
+}
+.input::placeholder { color: var(--ink-3); }
+.input:focus { outline: none; border-color: var(--amber); box-shadow: 0 0 0 3px rgba(255, 181, 71, 0.25); }
+textarea.input { min-height: 96px; resize: vertical; }
+
+.field-error { color: var(--danger); font-size: 0.875rem; }
+.notice { font-size: 0.9375rem; color: var(--ink-2); }
+.notice.is-error { color: var(--danger); }
+.notice.is-ok { color: var(--ok); }
+
+/* ---------- Festoon lights ---------- */
+.festoon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 46px;
+  pointer-events: none;
+  overflow: visible;
+}
+.festoon svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.festoon .wire { fill: none; stroke: var(--wire); stroke-width: 1.6; }
+.festoon .cap { fill: #2f4636; }
+.festoon .glass { fill: color-mix(in srgb, var(--c) 35%, #2a3038); transition: fill 0.25s ease; }
+.festoon .glow { fill: var(--c); opacity: 0; filter: blur(5px); transition: opacity 0.35s ease; }
+.festoon.is-on .glass { fill: var(--c); }
+.festoon.is-on .glow { opacity: 0.55; }
+.festoon.is-on .bulb { transition-delay: var(--d); }
+.festoon.is-on .bulb .glass,
+.festoon.is-on .bulb .glow { transition-delay: var(--d); }
+
+@media (prefers-reduced-motion: reduce) {
+  .festoon .glass, .festoon .glow { transition: none !important; }
+}

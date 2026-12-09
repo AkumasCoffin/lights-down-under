@@ -1,0 +1,57 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+try {
+  process.loadEnvFile(path.join(root, '.env'));
+} catch {
+  // no .env file – rely on real environment variables
+}
+
+const env = process.env;
+const publicUrl = (env.PUBLIC_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/$/, '');
+
+export const config = {
+  root,
+  host: env.HOST || '127.0.0.1',
+  port: Number(env.PORT || 3000),
+  publicUrl,
+  publicOrigin: new URL(publicUrl).origin,
+  secureCookies: publicUrl.startsWith('https://'),
+  isProd: env.NODE_ENV === 'production',
+  dataDir: path.resolve(root, env.DATA_DIR || 'data'),
+  // Only trust CF-Connecting-IP when the app is reachable solely through cloudflared.
+  trustCloudflare: env.TRUST_CLOUDFLARE !== 'false',
+  turnstileSiteKey: env.TURNSTILE_SITE_KEY || '',
+  turnstileSecret: env.TURNSTILE_SECRET || '',
+  ipHashSalt: env.IP_HASH_SALT || 'dev-only-salt',
+  maxUploadMb: Number(env.MAX_UPLOAD_MB || 15),
+  // Map tiles. Default is OpenStreetMap's standard tiles darkened in CSS (no key needed).
+  // For production, use a provider meant for app traffic – see README "Map tiles".
+  tiles: {
+    url: env.TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: env.TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    // "invert" darkens a light map style in CSS; "tint" just shifts an already-dark style toward blue.
+    style: env.TILE_STYLE || 'invert',
+    maxZoom: Number(env.TILE_MAX_ZOOM || 19),
+  },
+  sessionDays: Number(env.SESSION_DAYS || 14),
+};
+
+export const uploadsDir = path.join(config.dataDir, 'uploads');
+
+/**
+ * A "season" is a summer: displays submitted from July 2026 to June 2027 belong to season 2026.
+ * The public map only shows the current season, so last year's houses don't linger.
+ */
+export function currentSeason(date = new Date()) {
+  return date.getMonth() >= 6 ? date.getFullYear() : date.getFullYear() - 1;
+}
+
+// Rough bounding box for Australia including Tasmania and Lord Howe Island.
+export const AU_BOUNDS = { minLat: -44.5, maxLat: -9, minLng: 112, maxLng: 160 };
+
+export function inAustralia(lat, lng) {
+  return lat >= AU_BOUNDS.minLat && lat <= AU_BOUNDS.maxLat && lng >= AU_BOUNDS.minLng && lng <= AU_BOUNDS.maxLng;
+}

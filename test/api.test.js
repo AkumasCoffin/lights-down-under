@@ -1,0 +1,194 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ldu-test-'));
+process.env.DATA_DIR = tmp;
+process.env.PUBLIC_URL = 'https://ldu.example';
+process.env.NODE_ENV = 'test';
+process.env.TURNSTILE_SECRET = '';
+
+const { buildApp } = await import('../server/app.js');
+const { db } = await import('../server/db.js');
+const { hashPassword } = await import('../server/auth.js');
+const sharp = (await import('sharp')).default;
+
+const ORIGIN = 'https://ldu.example';
+let app;
+let jpeg;
+
+// Stub Nominatim so tests don't hit the network.
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, opts) => {
+  if (String(url).includes('nominatim')) {
+    return new Response(JSON.stringify({
+      address: { suburb: 'Tamworth', state: 'New South Wales', 'ISO3166-2-lvl4': 'AU-NSW', postcode: '2340', country_code: 'au' },
+    }), { status: 200 });
+  }
+  return realFetch(url, opts);
+};
+
+function multipart(fields, file) {
+  const boundary = '----ldu' + Math.random().toString(16).slice(2);
+  const parts = [];
+  for (const [k, v] of Object.entries(fields)) {
+    parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`));
+  }
+  if (file) {
+    parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="photo"; filename="${file.name}"\r\nContent-Type: ${file.type}\r\n\r\n`));
+    parts.push(file.data, Buffer.from('\r\n'));
+  }
+  parts.push(Buffer.from(`--${boundary}--\r\n`));
+  return { payload: Buffer.concat(parts), headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, origin: ORIGIN } };
+}
+
+async function login(email, password) {
+  const res = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: ORIGIN }, payload: { email, password } });
+  return { res, cookie: res.cookies.find((c) => c.name === 'ldu_session') };
+}
+
+before(async () => {
+  app = await buildApp({ logger: false });
+  jpeg = await sharp({ create: { width: 2000, height: 1500, channels: 3, background: '#ffb547' } })
+    .jpeg()
+    .withExif({ IFD0: { Make: 'TestCam' } })
+    .toBuffer();
+  db.prepare('INSERT INTO users (email, password_hash, role, created_at) VALUES (?, ?, ?, ?)')
+    .run('owner@example.com', await hashPassword('correct horse battery'), 'owner', Date.now());
+});
+
+after(async () => {
+  await app.close();
+  db.close();
+  globalThis.fetch = realFetch;
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test('public list starts empty', async () => {
+  const res = await app.inject('/api/displays');
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json().displays, []);
+});
+
+test('security headers are set', async () => {
+  const res = await app.inject('/');
+  assert.equal(res.statusCode, 200);
+  assert.match(res.headers['content-security-policy'], /default-src 'self'/);
+  assert.equal(res.headers['x-content-type-options'], 'nosniff');
+});
+
+test('submission → pending → approve → public, with photo variants', async () => {
+  const body = multipart({ title: '<img src=x onerror=alert(1)> Reindeer', description: 'Nightly 8–11pm', lat: '-31.0905', lng: '150.9291' },
+    { name: 'lights.jpg', type: 'image/jpeg', data: jpeg });
+  const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
+  assert.equal(res.statusCode, 201, res.body);
+  const { id } = res.json();
+
+  // Not public until approved.
+  assert.equal((await app.inject('/api/displays')).json().displays.length, 0);
+
+  const row = db.prepare('SELECT * FROM displays WHERE id = ?').get(id);
+  assert.equal(row.status, 'pending');
+  assert.equal(row.suburb, 'Tamworth');
+  assert.equal(row.state, 'NSW');
+  assert.equal(row.photo_w, 720);
+  assert.match(row.photo_lqip, /^data:image\/webp;base64,/);
+  for (const f of ['sq.avif', 'sq.webp', 'preview.avif', 'preview.webp', 'full.avif', 'full.webp']) {
+    assert.ok(fs.existsSync(path.join(tmp, 'uploads', `${row.photo}_${f}`)), f);
+  }
+  const fullMeta = await sharp(path.join(tmp, 'uploads', `${row.photo}_full.webp`)).metadata();
+  assert.equal(fullMeta.width, 1600);
+  assert.equal(fullMeta.exif, undefined, 'EXIF stripped');
+
+  const { cookie } = await login('owner@example.com', 'correct horse battery');
+  const approve = await app.inject({
+    method: 'PATCH', url: `/api/admin/displays/${id}`,
+    headers: { origin: ORIGIN }, cookies: { ldu_session: cookie.value }, payload: { status: 'approved' },
+  });
+  assert.equal(approve.statusCode, 200, approve.body);
+
+  const list = (await app.inject('/api/displays')).json().displays;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].title, '<img src=x onerror=alert(1)> Reindeer'); // stored as text; UI renders via textContent
+  assert.equal(list[0].photo.preview.avif, `/uploads/${row.photo}_preview.avif`);
+  assert.equal('submitter_hash' in list[0], false);
+
+  const img = await app.inject(list[0].photo.sq.avif);
+  assert.equal(img.statusCode, 200);
+  assert.equal(img.headers['content-type'], 'image/avif');
+});
+
+test('rejects non-images disguised as images', async () => {
+  const body = multipart({ title: 'Sneaky', lat: '-31.09', lng: '150.93' },
+    { name: 'shell.php.jpg', type: 'image/jpeg', data: Buffer.from('<?php system($_GET["c"]); ?>') });
+  const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().field, 'photo');
+});
+
+test('rejects locations outside Australia', async () => {
+  const body = multipart({ title: 'London lights', lat: '51.5', lng: '-0.12' }, { name: 'a.jpg', type: 'image/jpeg', data: jpeg });
+  const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().field, 'location');
+});
+
+test('admin API requires a session', async () => {
+  const res = await app.inject('/api/admin/displays?view=pending');
+  assert.equal(res.statusCode, 401);
+});
+
+test('wrong password is refused', async () => {
+  const { res } = await login('owner@example.com', 'nope nope nope');
+  assert.equal(res.statusCode, 401);
+});
+
+test('cross-origin writes are blocked', async () => {
+  const { cookie } = await login('owner@example.com', 'correct horse battery');
+  const res = await app.inject({
+    method: 'DELETE', url: '/api/admin/displays/1',
+    headers: { origin: 'https://evil.example' }, cookies: { ldu_session: cookie.value },
+  });
+  assert.equal(res.statusCode, 403);
+});
+
+test('session cookie is httpOnly, secure and strict', async () => {
+  const { cookie } = await login('owner@example.com', 'correct horse battery');
+  assert.equal(cookie.httpOnly, true);
+  assert.equal(cookie.secure, true);
+  assert.equal(cookie.sameSite, 'Strict');
+});
+
+test('reports are counted once per visitor', async () => {
+  const id = db.prepare(`SELECT id FROM displays WHERE status = 'approved'`).get().id;
+  const send = () => app.inject({
+    method: 'POST', url: `/api/displays/${id}/report`,
+    headers: { origin: ORIGIN, 'cf-connecting-ip': '203.0.113.9' }, payload: { reason: 'gone' },
+  });
+  assert.equal((await send()).statusCode, 200);
+  assert.equal((await send()).statusCode, 200);
+  assert.equal(db.prepare('SELECT report_count FROM displays WHERE id = ?').get(id).report_count, 1);
+});
+
+test('owners can add moderators; moderators cannot manage users', async () => {
+  const { cookie } = await login('owner@example.com', 'correct horse battery');
+  const add = await app.inject({
+    method: 'POST', url: '/api/admin/users', headers: { origin: ORIGIN }, cookies: { ldu_session: cookie.value },
+    payload: { email: 'mod@example.com', password: 'moderator pass 1', role: 'moderator' },
+  });
+  assert.equal(add.statusCode, 201, add.body);
+
+  const mod = await login('mod@example.com', 'moderator pass 1');
+  const list = await app.inject({ url: '/api/admin/users', cookies: { ldu_session: mod.cookie.value } });
+  assert.equal(list.statusCode, 403);
+});
+
+test('delete removes the photo files', async () => {
+  const row = db.prepare(`SELECT id, photo FROM displays LIMIT 1`).get();
+  const { cookie } = await login('owner@example.com', 'correct horse battery');
+  const res = await app.inject({ method: 'DELETE', url: `/api/admin/displays/${row.id}`, headers: { origin: ORIGIN }, cookies: { ldu_session: cookie.value } });
+  assert.equal(res.statusCode, 200);
+  assert.equal(fs.readdirSync(path.join(tmp, 'uploads')).filter((f) => f.startsWith(row.photo)).length, 0);
+});

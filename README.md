@@ -1,0 +1,192 @@
+# Lights Down Under
+
+A community map of Christmas light displays across Australia. People drop a pin on their house, add a photo, and a moderator approves it before it appears on the map.
+
+Live at **https://ldu.forcequit.xyz**. The app is a single Node.js process (Fastify + SQLite) running behind a Cloudflare tunnel.
+
+## How it fits together
+
+```
+visitor ──https──▶ Cloudflare ──tunnel──▶ cloudflared ──http──▶ 127.0.0.1:3000 (node)
+                                                                  │
+                                                     data/ldu.db  │  data/uploads/*.avif|webp
+```
+
+| Path | What it is |
+|---|---|
+| `server/` | API, auth, image processing, geocoding |
+| `public/` | The map (`/`) and moderation page (`/admin`), plain HTML/CSS/JS, no build step |
+| `scripts/` | `user.js` (manage accounts), `backup.js`, `make-og.js`, `seed-demo.js` |
+| `data/` | Database + photos. **This is the only thing you need to back up.** Created on first run. |
+
+### Photos
+Every upload is decoded and re-encoded by [sharp](https://sharp.pixelplumbing.com/), which rejects anything that isn't a real image and strips all metadata (including GPS location). Each photo is stored at three sizes, in AVIF with a WebP fallback:
+
+| Size | Used for | Loads |
+|---|---|---|
+| `sq` 160×160 | list rows | when the row scrolls into view |
+| `preview` 720px | detail panel, moderation cards | when a display is opened |
+| `full` 1600px | lightbox | only when someone taps the photo |
+
+A ~150-byte blurred placeholder is stored with each display, so something shows instantly while the real image loads. Big phone photos are also shrunk in the browser before upload, which saves people's mobile data.
+
+### Accounts and security
+- There's no public sign-up. Accounts are created on the server (`npm run user`) or by an owner on the **Accounts** tab of `/admin`.
+- **Owners** can moderate and manage accounts. **Moderators** can only moderate.
+- Passwords are hashed with scrypt. Sessions are random tokens stored hashed in SQLite, sent as `httpOnly; Secure; SameSite=Strict` cookies.
+- Every write request must come from the site's own origin. Logins, submissions, reports and search are rate-limited per visitor IP, using `CF-Connecting-IP` from Cloudflare.
+- Public submissions are protected by Cloudflare Turnstile.
+- A strict Content-Security-Policy is set, and all user text is rendered as text, never as HTML.
+
+### Seasons
+Displays belong to a season (Christmas 2026 runs from July 2026 to June 2027). The public map only shows the current season, so last year's houses don't linger. In `/admin`, pick an old season and use **Put on this season's map** to bring a returning display back.
+
+---
+
+## Deploying to a fresh server
+
+Tested on Node 24. Needs Node ≥ 22.13 for the built-in `node:sqlite`.
+
+### 1. Install Node and the app
+
+```bash
+# Debian/Ubuntu: Node 24 from NodeSource
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+sudo useradd --system --create-home --home-dir /opt/ldu --shell /usr/sbin/nologin ldu
+sudo -u ldu git clone <your repo> /opt/ldu/app     # or copy the folder up (skip node_modules, data, data-dev)
+cd /opt/ldu/app
+sudo -u ldu npm ci --omit=dev
+```
+
+### 2. Configure
+
+```bash
+sudo -u ldu cp .env.example .env
+sudo -u ldu nano .env
+```
+
+Set at least:
+- `IP_HASH_SALT`: generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+- `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET`: Cloudflare dashboard → Turnstile → Add widget → hostname `ldu.forcequit.xyz`
+- Map tiles, see below
+
+### 3. Create your owner account
+
+```bash
+sudo -u ldu npm run user -- add you@example.com --owner
+```
+It asks for a password (at least 10 characters). Other commands: `reset <email>`, `remove <email>`, `list`.
+
+### 4. Run it with systemd
+
+`/etc/systemd/system/ldu.service`:
+
+```ini
+[Unit]
+Description=Lights Down Under
+After=network-online.target
+
+[Service]
+User=ldu
+WorkingDirectory=/opt/ldu/app
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server/index.js
+Restart=on-failure
+Environment=NODE_ENV=production
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/ldu/app/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now ldu
+journalctl -u ldu -f
+```
+
+### 5. Point the Cloudflare tunnel at it
+
+In `/etc/cloudflared/config.yml`, add an ingress rule **above** the catch-all:
+
+```yaml
+ingress:
+  - hostname: ldu.forcequit.xyz
+    service: http://127.0.0.1:3000
+  # ...your other hostnames...
+  - service: http_status:404
+```
+
+```bash
+cloudflared tunnel route dns <tunnel-name> ldu.forcequit.xyz
+sudo systemctl restart cloudflared
+```
+
+If you manage the tunnel from the Zero Trust dashboard instead: **Networks → Tunnels → your tunnel → Public hostname → Add**, with subdomain `ldu`, domain `forcequit.xyz`, and service `HTTP 127.0.0.1:3000`.
+
+> The app trusts the `CF-Connecting-IP` header for rate limiting, so keep `HOST=127.0.0.1`. Then the only way in is through the tunnel. If you ever expose the port directly, set `TRUST_CLOUDFLARE=false`.
+
+### 6. Backups
+
+```bash
+# Nightly at 3am: consistent DB snapshot into data/backups (keeps the last 14)
+echo '0 3 * * * ldu cd /opt/ldu/app && /usr/bin/npm run backup --silent' | sudo tee /etc/cron.d/ldu-backup
+```
+Copy `data/backups/` and `data/uploads/` off the server with whatever you already use (rsync, restic, etc.).
+
+### Updating
+
+```bash
+cd /opt/ldu/app && sudo -u ldu git pull && sudo -u ldu npm ci --omit=dev && sudo systemctl restart ldu
+```
+Database changes run automatically on startup.
+
+---
+
+## Map tiles
+
+By default the map uses OpenStreetMap's standard tiles, darkened in CSS. That's fine for testing, but OSM's [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) isn't meant for a busy public app. Before launch, switch to a provider built for app traffic. **Stadia Maps** is free for non-commercial sites:
+
+1. Create a free account at stadiamaps.com, then add `ldu.forcequit.xyz` under **Authentication** (domain-based, so no key goes in the page).
+2. In `.env`:
+   ```
+   TILE_URL=https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png
+   TILE_ATTRIBUTION=&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+   TILE_STYLE=tint
+   TILE_MAX_ZOOM=20
+   ```
+3. `sudo systemctl restart ldu`. The Content-Security-Policy updates itself to allow the tile host.
+
+Address search uses OSM's Nominatim through the server. Results are cached for 30 days and requests are throttled to Nominatim's limit of 1 per second.
+
+---
+
+## Local development
+
+```bash
+npm install
+npm test                                       # API tests (isolated temp data folder)
+DATA_DIR=./data-dev node scripts/seed-demo.js  # sample displays around Australia
+DATA_DIR=./data-dev npm run user -- add you@example.com --owner
+DATA_DIR=./data-dev npm run dev                # http://localhost:3000, restarts on change
+```
+Turnstile is skipped when its keys aren't set. `npm run og` regenerates the link-preview image.
+
+## API
+
+| Method | Path | Who |
+|---|---|---|
+| GET | `/api/config` | public |
+| GET | `/api/displays`, `/api/displays/:id` | public (approved, current season) |
+| POST | `/api/displays` (multipart: title, description, lat, lng, photo, cf-turnstile-response) | public, 6/hour |
+| POST | `/api/displays/:id/report` `{reason, note}` | public, 10/hour |
+| GET | `/api/geocode?q=` | public, 30/min |
+| POST | `/api/auth/login`, `/api/auth/logout`, `/api/auth/password` · GET `/api/auth/me` | — |
+| GET | `/api/admin/summary`, `/api/admin/displays?view=pending\|reported\|approved\|rejected&season=` | signed in |
+| PATCH / DELETE | `/api/admin/displays/:id` | signed in |
+| GET / POST / DELETE | `/api/admin/users` | owners |

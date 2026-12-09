@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lights Down Under: Christmas light displays across Australia</title>
+  <meta name="description" content="Find Christmas light displays near you, anywhere in Australia, and add your own house to the map.">
+  <meta name="theme-color" content="#0f2230">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://ldu.forcequit.xyz/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ldu.forcequit.xyz/">
+  <meta property="og:site_name" content="Lights Down Under">
+  <meta property="og:title" content="Lights Down Under">
+  <meta property="og:description" content="Find Christmas light displays near you, anywhere in Australia, and add your own house to the map.">
+  <meta property="og:image" content="https://ldu.forcequit.xyz/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="preload" href="/vendor/fonts/files/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/vendor/fonts/standard.css">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/vendor/markercluster/MarkerCluster.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/photo.css">
+  <link rel="stylesheet" href="/css/map.css">
+
+  <script src="/vendor/leaflet/leaflet.js" defer></script>
+  <script src="/vendor/markercluster/leaflet.markercluster.js" defer></script>
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="wordmark"><a href="/">Lights Down Under</a></h1>
+
+    <form class="search" id="searchForm" role="search" autocomplete="off">
+      <label class="visually-hidden" for="searchInput">Search a suburb, town or street</label>
+      <input class="search-input" id="searchInput" type="search" placeholder="Search a suburb, town or street" enterkeyhint="search">
+      <button class="search-btn" type="submit" aria-label="Search"></button>
+    </form>
+
+    <button class="btn near-me" id="nearMeBtn" type="button">
+      <span class="near-me-label">Near me</span>
+    </button>
+
+    <div class="festoon" id="festoon" aria-hidden="true"></div>
+  </header>
+
+  <div class="search-results" id="searchResults" role="listbox" aria-label="Search results" hidden></div>
+
+  <main class="stage">
+    <div id="map" role="region" aria-label="Map of Christmas light displays"></div>
+
+    <div class="crosshair" id="crosshair" aria-hidden="true" hidden></div>
+
+    <aside class="panel" id="panel" aria-label="Displays">
+      <button class="panel-handle" id="panelHandle" type="button" aria-label="Expand panel" aria-expanded="false"></button>
+      <div class="panel-body" id="panelBody"></div>
+    </aside>
+
+    <button class="btn btn-primary add-btn" id="addBtn" type="button">Add your lights</button>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <noscript>
+    <p class="noscript">Lights Down Under needs JavaScript to show the map.</p>
+  </noscript>
+</body>
+</html>
