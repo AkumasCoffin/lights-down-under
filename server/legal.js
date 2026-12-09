@@ -7,12 +7,14 @@ export const LEGAL_UPDATED = '10 December 2026';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** "email ldu@… " as a link, or the Discord when no address is set. */
-function contact() {
-  return config.contactEmail
-    ? `email <a href="mailto:${esc(config.contactEmail)}">${esc(config.contactEmail)}</a>`
+/** "email contact@…" as a link, or the Discord when no address is set. */
+function mailLink(address) {
+  return address
+    ? `email <a href="mailto:${esc(address)}">${esc(address)}</a>`
     : 'message us on <a href="https://discord.forcequit.xyz" rel="noopener">our Discord</a>';
 }
+const contact = () => mailLink(config.contactEmail);
+const legal = () => mailLink(config.legalEmail || config.contactEmail);
 
 /** The map tile service, named from its URL so the policy stays right if TILE_URL changes. */
 function tileProvider() {
@@ -78,8 +80,8 @@ export function privacyBody() {
     <h2 id="choices">Your choices</h2>
     <ul>
       <li><strong>Change or take down your display:</strong> use the edit link we emailed you. If you didn’t give an email, or lost the link, ${contact()} and we’ll help once we’re sure it’s yours.</li>
-      <li><strong>Your house was added by someone else:</strong> ${contact()} with the address and we’ll take it down.</li>
-      <li><strong>See or correct what we hold about you:</strong> ${contact()}. We’ll reply within 30 days.</li>
+      <li><strong>Your house was added by someone else:</strong> ${legal()} with the address and we’ll take it down.</li>
+      <li><strong>See or correct what we hold about you:</strong> ${legal()}. We’ll reply within 30 days.</li>
       <li><strong>Clear your browser’s cookie and storage</strong> to remove your voter cookie and saved trail. Your past ratings stay counted, but can no longer be linked to you.</li>
     </ul>
 
@@ -87,7 +89,7 @@ export function privacyBody() {
     <p>The map is for families, but adding a display or giving an email is for adults. If you’re under 18, ask a parent or carer to add your display.</p>
 
     <h2 id="complaints">Questions and complaints</h2>
-    <p>For anything about your privacy, ${contact()}. If you’re not happy with our answer, you can complain to the <a href="https://www.oaic.gov.au/privacy/privacy-complaints" rel="noopener">Office of the Australian Information Commissioner</a>.</p>
+    <p>For anything about your privacy, ${legal()}. If you’re not happy with our answer, you can complain to the <a href="https://www.oaic.gov.au/privacy/privacy-complaints" rel="noopener">Office of the Australian Information Commissioner</a>.</p>
     <p>If we change this policy, we’ll update the date at the top. If a change affects how we use information you’ve already given us, we’ll say so on the site first.</p>
     <p>See also our <a href="/terms">terms of use</a>.</p>
     </article>`;
@@ -139,6 +141,6 @@ export function termsBody() {
 
     <h2 id="changes">Changes and contact</h2>
     <p>We may update these terms. The date at the top shows the latest version, and using the site after a change means you accept it. These terms are governed by the laws of New South Wales, Australia.</p>
-    <p>Questions, takedown requests or problems: ${contact()}. Our <a href="/privacy">privacy policy</a> explains how we handle your information.</p>
+    <p>Takedown requests, copyright complaints or anything about these terms: ${legal()}. For general questions or help with the site, ${contact()}. Our <a href="/privacy">privacy policy</a> explains how we handle your information.</p>
     </article>`;
 }

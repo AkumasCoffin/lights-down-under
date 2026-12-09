@@ -53,8 +53,10 @@ export const config = {
     pass: env.SMTP_PASS || '',
     from: env.MAIL_FROM || '',
   },
-  // Where people write about privacy, takedowns and the terms. Shown on /privacy and /terms.
-  contactEmail: env.CONTACT_EMAIL || env.SMTP_USER || '',
+  // Shown on /privacy and /terms: general help (lost edit links, questions), and legal matters
+  // (privacy requests, takedowns, complaints).
+  contactEmail: env.CONTACT_EMAIL || 'contact@forcequit.xyz',
+  legalEmail: env.LEGAL_EMAIL || 'legal@forcequit.xyz',
   // Photo storage in Cloudflare R2 (optional). Without these, photos are stored in data/uploads.
   r2: {
     accountId: env.R2_ACCOUNT_ID || '',
