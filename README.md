@@ -45,26 +45,40 @@ Displays belong to a season (Christmas 2026 runs from July 2026 to June 2027). T
 
 ## Deploying to a fresh server
 
-Tested on Node 24. Needs Node ≥ 22.13 for the built-in `node:sqlite`.
+### Quick install (Debian/Ubuntu)
+
+As root on the server:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AkumasCoffin/lights-down-under/main/deploy/install.sh | bash
+```
+
+It installs Node 24 and git if needed, creates the `ldu` system user the app runs as, clones the app to `/opt/ldu/app`, generates `.env`, installs a hardened systemd service and a nightly backup, and asks you to create the first owner account. Then point your Cloudflare tunnel at it (step 5 below).
+
+**To update,** run the same command again. It pulls the latest code, reinstalls dependencies and restarts the service. Your `.env`, database and photos are left alone.
+
+> **Why a separate `ldu` user?** The app handles uploads from the public internet. Running it as a no-login user means a bug in it, or in the image decoder, can only reach the app's own folder, not the rest of the server. The systemd service also limits writes to `/opt/ldu/app/data`.
+
+The manual steps below do the same thing by hand.
 
 ### 1. Install Node and the app
 
 ```bash
 # Debian/Ubuntu: Node 24 from NodeSource
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-sudo apt-get install -y nodejs
+curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
+apt-get install -y nodejs git
 
-sudo useradd --system --create-home --home-dir /opt/ldu --shell /usr/sbin/nologin ldu
-sudo -u ldu git clone <your repo> /opt/ldu/app     # or copy the folder up (skip node_modules, data, data-dev)
+useradd --system --create-home --home-dir /opt/ldu --shell /usr/sbin/nologin ldu
+runuser -u ldu -- git clone https://github.com/AkumasCoffin/lights-down-under.git /opt/ldu/app
 cd /opt/ldu/app
-sudo -u ldu npm ci --omit=dev
+runuser -u ldu -- npm ci --omit=dev
 ```
 
 ### 2. Configure
 
 ```bash
-sudo -u ldu cp .env.example .env
-sudo -u ldu nano .env
+runuser -u ldu -- cp .env.example .env
+nano .env
 ```
 
 Set at least:
@@ -75,38 +89,17 @@ Set at least:
 ### 3. Create your owner account
 
 ```bash
-sudo -u ldu npm run user -- add you@example.com --owner
+runuser -u ldu -- npm run user -- add you@example.com --owner
 ```
 It asks for a password (at least 10 characters). Other commands: `reset <email>`, `remove <email>`, `list`.
 
 ### 4. Run it with systemd
 
-`/etc/systemd/system/ldu.service`:
-
-```ini
-[Unit]
-Description=Lights Down Under
-After=network-online.target
-
-[Service]
-User=ldu
-WorkingDirectory=/opt/ldu/app
-ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server/index.js
-Restart=on-failure
-Environment=NODE_ENV=production
-# Hardening
-NoNewPrivileges=true
-ProtectSystem=strict
-ReadWritePaths=/opt/ldu/app/data
-PrivateTmp=true
-
-[Install]
-WantedBy=multi-user.target
-```
+See the unit file written by `deploy/install.sh` (it's in the script, under "Service"). Save it as `/etc/systemd/system/ldu.service`, then:
 
 ```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now ldu
+systemctl daemon-reload
+systemctl enable --now ldu
 journalctl -u ldu -f
 ```
 
@@ -133,17 +126,16 @@ If you manage the tunnel from the Zero Trust dashboard instead: **Networks → T
 
 ### 6. Backups
 
+The install script sets up a nightly (3am) database snapshot into `data/backups/`, keeping the last 14. To do it by hand:
+
 ```bash
-# Nightly at 3am: consistent DB snapshot into data/backups (keeps the last 14)
-echo '0 3 * * * ldu cd /opt/ldu/app && /usr/bin/npm run backup --silent' | sudo tee /etc/cron.d/ldu-backup
+echo '0 3 * * * ldu cd /opt/ldu/app && /usr/bin/node scripts/backup.js >/dev/null' > /etc/cron.d/ldu-backup
 ```
 Copy `data/backups/` and `data/uploads/` off the server with whatever you already use (rsync, restic, etc.).
 
 ### Updating
 
-```bash
-cd /opt/ldu/app && sudo -u ldu git pull && sudo -u ldu npm ci --omit=dev && sudo systemctl restart ldu
-```
+Run the install command again. By hand: `cd /opt/ldu/app && runuser -u ldu -- git pull && runuser -u ldu -- npm ci --omit=dev && systemctl restart ldu`.
 Database changes run automatically on startup.
 
 ---
