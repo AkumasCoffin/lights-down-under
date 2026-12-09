@@ -20,7 +20,11 @@ function promptHidden(question) {
 }
 
 async function askPassword() {
-  if (process.env.LDU_PASSWORD) return process.env.LDU_PASSWORD;
+  if (process.env.LDU_PASSWORD) {
+    const problem = validatePassword(process.env.LDU_PASSWORD);
+    if (problem) fail(`LDU_PASSWORD: ${problem}`);
+    return process.env.LDU_PASSWORD;
+  }
   for (;;) {
     const pw = await promptHidden('Password: ');
     const problem = validatePassword(pw);

@@ -4,7 +4,7 @@ import { hashIp } from '../auth.js';
 import { savePhoto, deletePhoto, photoUrls, PhotoError } from '../images.js';
 import { searchPlaces, reverseGeocode, reverseAddress, GeoBusyError } from '../geo.js';
 import { verifyTurnstile } from '../turnstile.js';
-import { clientIp } from '../util.js';
+import { clientIp, clientKey } from '../util.js';
 import { readForm } from '../multipart.js';
 import { countView } from '../stats.js';
 import { canEmail } from '../mailer.js';
@@ -65,12 +65,12 @@ export default async function publicRoutes(app) {
     const row = db.prepare(`SELECT * FROM displays WHERE id = ? AND status = 'approved' AND season = ?`)
       .get(Number(request.params.id), currentSeason());
     if (!row) return reply.code(404).send({ error: 'That display isn’t on the map.' });
-    if (request.query.count !== undefined) countView(row.id, hashIp(clientIp(request)), request.query.src === 'sign');
+    if (request.query.count !== undefined) countView(row.id, hashIp(clientKey(request)), request.query.src === 'sign');
     return { ...publicDisplay(row), rating: ratingSummary(row.id), visits: visitCount(row.id) };
   });
 
   app.get('/api/geocode', {
-    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    config: { rateLimit: { max: 12, timeWindow: '1 minute' } },
   }, async (request, reply) => {
     const q = cleanText(request.query.q, 120);
     if (q.length < 3) return reply.code(400).send({ error: 'Type at least 3 characters.' });
@@ -85,7 +85,7 @@ export default async function publicRoutes(app) {
 
   // Address at a map point, so dropping the pin can fill in the form.
   app.get('/api/reverse', {
-    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    config: { rateLimit: { max: 12, timeWindow: '1 minute' } },
   }, async (request, reply) => {
     const lat = Number(request.query.lat);
     const lng = Number(request.query.lng);
@@ -162,7 +162,7 @@ export default async function publicRoutes(app) {
       photo_h: photo.height,
       photo_lqip: photo.placeholder,
       season: currentSeason(),
-      submitter_hash: hashIp(ip),
+      submitter_hash: hashIp(clientKey(request)),
       owner_email: withEmail ? ownerEmail : null,
       edit_nonce: withEmail ? newNonce() : null,
       created_at: Date.now(),
@@ -193,7 +193,7 @@ export default async function publicRoutes(app) {
 
     const { changes } = db.prepare(`
       INSERT OR IGNORE INTO reports (display_id, reason, note, reporter_hash, created_at) VALUES (?, ?, ?, ?, ?)
-    `).run(id, reason, note, hashIp(clientIp(request)), Date.now());
+    `).run(id, reason, note, hashIp(clientKey(request)), Date.now());
     if (changes) db.prepare('UPDATE displays SET report_count = report_count + 1 WHERE id = ?').run(id);
     return { ok: true };
   });

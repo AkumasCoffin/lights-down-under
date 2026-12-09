@@ -6,7 +6,7 @@ import { savePhoto, deletePhoto, photoUrls, PhotoError } from '../images.js';
 import { cleanText, parseDetails, detailsFromRow, FieldError } from '../fields.js';
 import { readForm } from '../multipart.js';
 import { canEmail } from '../mailer.js';
-import { EMAIL_RE, rowForToken, sendEditLink } from '../editlinks.js';
+import { EMAIL_RE, rowForToken, sendEditLinkQuietly, newNonce } from '../editlinks.js';
 import { ownerStats } from '../stats.js';
 import { syncAutoStreets } from '../streets.js';
 
@@ -132,8 +132,13 @@ export default async function editRoutes(app) {
     const rows = db.prepare(`
       SELECT * FROM displays WHERE owner_email = ? AND status != 'rejected' AND season >= ? AND edit_nonce IS NOT NULL ORDER BY created_at DESC LIMIT 5
     `).all(email, currentSeason() - 1);
+    // Each resend makes a fresh link and retires the old one, so a forwarded or leaked email stops
+    // working. Sent in the background: waiting for SMTP would make known addresses answer slower.
+    const rotate = db.prepare('UPDATE displays SET edit_nonce = ? WHERE id = ?');
     for (const row of rows) {
-      await sendEditLink(row, 'resend').catch((err) => request.log.warn({ err, displayId: row.id }, 'resend failed'));
+      const fresh = { ...row, edit_nonce: newNonce() };
+      rotate.run(fresh.edit_nonce, row.id);
+      sendEditLinkQuietly(fresh, 'resend', request.log);
     }
     return { ok: true };
   });

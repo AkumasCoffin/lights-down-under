@@ -430,7 +430,12 @@ test('owners get an edit link by email and can edit with it', async () => {
 
     const resend = await app.inject({ method: 'POST', url: '/api/edit/resend', payload: { email: 'owner@example.com' }, headers: { origin: ORIGIN } });
     assert.equal(resend.statusCode, 200);
+    await new Promise((r) => setTimeout(r, 20));
     assert.equal(sent.length, 3);
+    const newToken = /\/edit\/#d=\d+&t=([\w-]{32})/.exec(sent[2].text)[1];
+    assert.notEqual(newToken, token, 'resending makes a new link');
+    assert.equal((await app.inject({ url: `/api/edit/${id}`, headers: auth })).statusCode, 403, 'old link stops working');
+    auth['x-edit-token'] = newToken;
     const unknown = await app.inject({ method: 'POST', url: '/api/edit/resend', payload: { email: 'nobody@example.com' }, headers: { origin: ORIGIN } });
     assert.deepEqual(unknown.json(), { ok: true }, 'same answer for unknown addresses');
     assert.equal(sent.length, 3);
@@ -554,4 +559,26 @@ test('privacy policy and terms pages render and are linked', async () => {
     assert.match(res.body, /href="\/privacy"/);
   }
   assert.match((await app.inject({ url: '/sitemap.xml' })).body, /\/privacy<\/loc>/);
+});
+
+test('a "$" in a display title cannot break the share tags', async () => {
+  const id = await approvedDisplay("Best $' lights $& $1 $`");
+  const html = (await app.inject({ url: `/?d=${id}` })).body;
+  assert.match(html, /<meta property="og:title" content="Best \$&#39; lights \$&amp; \$1 \$` · Christmas lights in [^"<>]*">/);
+  assert.equal((html.match(/<meta property="og:title"/g) || []).length, 1);
+});
+
+test('IPv6 visitors are counted by their /64, IPv4 by address', async () => {
+  const { ipKey } = await import('../server/util.js');
+  assert.equal(ipKey('2001:db8:1:2:3:4:5:6'), ipKey('2001:db8:1:2:ffff::9'));
+  assert.notEqual(ipKey('2001:db8:1:2::1'), ipKey('2001:db8:1:3::1'));
+  assert.equal(ipKey('203.0.113.7'), '203.0.113.7');
+});
+
+test('rate-limited requests explain themselves', async () => {
+  const send = () => app.inject({ method: 'POST', url: '/api/edit/resend', payload: { email: 'nobody@example.com' }, headers: { origin: ORIGIN, 'cf-connecting-ip': '192.0.2.77' } });
+  for (let i = 0; i < 4; i++) await send();
+  const res = await send();
+  assert.equal(res.statusCode, 429);
+  assert.match(res.json().error, /Too many attempts/);
 });

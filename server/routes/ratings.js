@@ -8,7 +8,7 @@ import { currentSeason } from '../config.js';
 import { visitorFromCookie, ensureVisitor } from '../visitor.js';
 import { STATES } from '../fields.js';
 import { hashIp } from '../auth.js';
-import { clientIp } from '../util.js';
+import { clientKey } from '../util.js';
 import { photoUrls } from '../images.js';
 
 const MAX_PER_IP = 3;         // a household sharing one connection can still each rate
@@ -89,7 +89,7 @@ export default async function ratingRoutes(app) {
     const season = currentSeason();
     if (!liveDisplay(id, season)) return reply.code(404).send({ error: 'That display isn’t on the map.' });
     const voter = ensureVisitor(request, reply);
-    const ipHash = hashIp(clientIp(request));
+    const ipHash = hashIp(clientKey(request));
     const already = db.prepare('SELECT 1 FROM visits WHERE display_id = ? AND season = ? AND voter_hash = ?').get(id, season, voter);
     if (!already) {
       const { n } = db.prepare('SELECT COUNT(*) AS n FROM visits WHERE display_id = ? AND season = ? AND ip_hash = ?').get(id, season, ipHash);
@@ -127,7 +127,7 @@ export default async function ratingRoutes(app) {
       .get(id, season);
     if (!display) return reply.code(404).send({ error: 'That display isn’t on the map.' });
 
-    const ipHash = hashIp(clientIp(request));
+    const ipHash = hashIp(clientKey(request));
     if (display.relationship === 'owner' && display.submitter_hash === ipHash) {
       return reply.code(403).send({ error: 'You can’t rate your own display.' });
     }

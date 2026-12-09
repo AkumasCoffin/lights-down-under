@@ -134,29 +134,46 @@ function renderToolbar() {
 async function renderView() {
   if (state.view === 'settings') return renderSettings();
   if (state.view === 'streets') return renderStreets();
+  // Tabs can be switched while this loads: only the latest choice gets drawn, with its own buttons.
+  const { view, season } = state;
+  const stale = () => state.view !== view || state.season !== season;
   content.replaceChildren(h('p', { class: 'notice' }, 'Loading…'));
-  const data = await guarded(() => api(`/api/admin/displays?view=${state.view}&season=${state.season}`));
-  if (!data) return;
+  let data;
+  try {
+    data = await guarded(() => api(`/api/admin/displays?view=${view}&season=${season}`));
+  } catch (err) {
+    if (!stale()) content.replaceChildren(h('p', { class: 'notice is-error' }, `Couldn’t load this list: ${err.message}`));
+    return;
+  }
+  if (!data || stale()) return;
   if (!data.displays.length) {
     const empty = {
       pending: 'Nothing waiting for review. New submissions will appear here.',
       reported: 'No reports. Displays people flag will appear here.',
+      edited: 'No owner edits to check.',
       approved: 'No displays on the map for this season yet.',
       rejected: 'Nothing has been taken down this season.',
-    }[state.view];
+    }[view];
     content.replaceChildren(h('p', { class: 'empty-state' }, empty));
     return;
   }
-  content.replaceChildren(h('div', { class: 'queue' }, data.displays.map(reviewCard)));
+  content.replaceChildren(h('div', { class: 'queue' }, data.displays.map((d) => reviewCard(d, view))));
 }
 
 // ---------- Light streets ----------
 const COORDS = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)\s*$/;
 
 async function renderStreets() {
+  const { season } = state;
   content.replaceChildren(h('p', { class: 'notice' }, 'Loading…'));
-  const data = await guarded(() => api(`/api/admin/streets?season=${state.season}`));
-  if (!data) return;
+  let data;
+  try {
+    data = await guarded(() => api(`/api/admin/streets?season=${season}`));
+  } catch (err) {
+    if (state.view === 'streets') content.replaceChildren(h('p', { class: 'notice is-error' }, `Couldn’t load light streets: ${err.message}`));
+    return;
+  }
+  if (!data || state.view !== 'streets' || state.season !== season) return;
   const isCurrent = data.season === data.currentSeason;
 
   const name = h('input', { class: 'input', maxlength: 80, required: true, placeholder: 'e.g. Maple Street' });
@@ -320,7 +337,7 @@ function streetItem(s, isCurrent) {
 }
 
 // ---------- Review cards ----------
-function reviewCard(d) {
+function reviewCard(d, view) {
   const card = h('article', { class: 'review' });
   const isOldSeason = d.season !== state.summary.currentSeason;
 
@@ -365,7 +382,7 @@ function reviewCard(d) {
   const editBtn = h('button', { class: 'btn', type: 'button', onclick: () => startEdit() }, 'Edit');
   const buttons = {
     approve: h('button', { class: 'btn btn-approve', type: 'button', onclick: () => act({ status: 'approved' }, `“${d.title}” is now on the map.`) }, 'Approve'),
-    reject: h('button', { class: 'btn', type: 'button', onclick: () => act({ status: 'rejected' }, `“${d.title}” was taken down.`) }, state.view === 'pending' ? 'Reject' : 'Take down'),
+    reject: h('button', { class: 'btn', type: 'button', onclick: () => act({ status: 'rejected' }, `“${d.title}” was taken down.`) }, view === 'pending' ? 'Reject' : 'Take down'),
     keep: h('button', { class: 'btn btn-approve', type: 'button', onclick: () => act({ clearReports: true }, `Reports on “${d.title}” were dismissed.`) }, 'Keep on map'),
     seen: h('button', { class: 'btn btn-approve', type: 'button', onclick: () => act({ clearEdited: true }, `Checked the changes to “${d.title}”.`) }, 'Looks fine'),
     relist: h('button', { class: 'btn btn-approve', type: 'button', onclick: () => act({ relist: true }, `“${d.title}” is on this season’s map.`) }, 'Put on this season’s map'),
@@ -393,7 +410,7 @@ function reviewCard(d) {
       d.ownerCanEdit ? '. The owner has an edit link' : ''),
     d.reports?.length ? h('ul', { class: 'reports' }, d.reports.map((r) => h('li', null, r.reason, r.note ? h('small', null, `“${r.note}”`) : null, h('small', null, ago(r.createdAt))))) : null,
   );
-  const actions = h('div', { class: 'review-actions' }, actionSets[state.view]);
+  const actions = h('div', { class: 'review-actions' }, actionSets[view]);
 
   card.append(photoEl(d.photo, 'preview', { alt: d.title, zoomable: true }), body, actions);
 

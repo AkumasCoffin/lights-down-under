@@ -221,6 +221,7 @@ function setMode(mode) {
   els.stage.classList.remove('sheet-expanded');
   els.addBtn.hidden = mode !== 'browse';
   if (mode !== 'add') {
+    dropTurnstile();
     state.onMapClick = null;
     clearPin();
     els.crosshair.hidden = true;
@@ -633,7 +634,7 @@ function openTrail({ fit = true } = {}) {
     startBox.disabled = true;
     navigator.geolocation.getCurrentPosition((pos) => {
       state.trailStart = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      openTrail();
+      if (state.mode === 'trail') openTrail();
     }, () => {
       toast('Couldn’t get your location. Check location access for this site.');
       startBox.checked = false;
@@ -821,6 +822,9 @@ function visitBlock(d) {
 
 // ---------- Leaderboard ----------
 async function openLeaderboard(stateFilter = state.topState, suburbFilter = stateFilter === state.topState ? state.topSuburb : '') {
+  // These can come from the URL: only real states, and suburbs that have displays, get through.
+  if (!(state.config.form?.states || []).includes(stateFilter)) stateFilter = '';
+  if (suburbFilter && !state.displays.some((d) => d.state === stateFilter && d.suburb === suburbFilter)) suburbFilter = '';
   setMode('top');
   setActive(null);
   state.topState = stateFilter;
@@ -927,16 +931,25 @@ function positionCrosshair() {
   els.crosshair.style.top = `${p.y}px`;
 }
 
+let turnstileLoading = null;
 function loadTurnstile() {
   if (window.turnstile) return Promise.resolve(window.turnstile);
-  return new Promise((resolve, reject) => {
+  turnstileLoading ||= new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     s.async = true;
     s.onload = () => resolve(window.turnstile);
-    s.onerror = () => reject(new Error('Spam check failed to load.'));
+    s.onerror = () => { turnstileLoading = null; s.remove(); reject(new Error('Spam check failed to load.')); };
     document.head.append(s);
   });
+  return turnstileLoading;
+}
+
+/** Removes the spam check widget, so opening the form again renders a fresh one. */
+function dropTurnstile() {
+  if (state.turnstileWidget == null) return;
+  try { window.turnstile?.remove(state.turnstileWidget); } catch { /* already gone */ }
+  state.turnstileWidget = null;
 }
 
 /** Shrinks big phone photos before upload so they send quickly on mobile data. */
@@ -1376,8 +1389,13 @@ function openAdd() {
       fd.append('photo', await shrinkForUpload(photoInput.files[0]));
       const res = await api('/api/displays', { method: 'POST', form: fd });
       if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (!form.isConnected) {
+        toast('Thanks, your display is in the queue for a moderator.');
+        return;
+      }
       showSubmitted(isOwner(), res.emailed);
     } catch (err) {
+      if (!form.isConnected) return toast(err.message);
       const target = FIELD_STEP[err.field];
       if (target) showStep(STEPS.findIndex((s) => s.id === target), { focus: false });
       const el = err.field && form.querySelector(`[name="${err.field}"]`);
@@ -1393,14 +1411,14 @@ function openAdd() {
 }
 
 function cancelAdd() {
-  state.turnstileWidget = null;
+  dropTurnstile();
   setMode('browse');
   renderBrowse();
 }
 
 function showSubmitted(isOwner, emailed) {
   clearPin();
-  state.turnstileWidget = null;
+  dropTurnstile();
   els.panel.classList.remove('is-form');
   els.panelBody.replaceChildren(h('div', { class: 'success' },
     h('h2', null, isOwner ? 'Thanks, your lights are in the queue' : 'Thanks for sharing this display'),
@@ -1451,15 +1469,18 @@ function positionResults() {
   els.searchResults.style.left = `${Math.max(12, Math.min(r.left, window.innerWidth - els.searchResults.offsetWidth - 12))}px`;
 }
 
+let searchSeq = 0;
 els.searchForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const q = els.searchInput.value.trim();
   if (q.length < 3) return;
+  const seq = ++searchSeq;
   els.searchResults.hidden = false;
   els.searchResults.replaceChildren(h('p', { class: 'search-empty' }, 'Searching…'));
   positionResults();
   try {
     const { results } = await api(`/api/geocode?q=${encodeURIComponent(q)}`);
+    if (seq !== searchSeq) return;
     if (!results.length) {
       els.searchResults.replaceChildren(h('p', { class: 'search-empty' }, 'No places in Australia match that. Check the spelling, or try a suburb name.'));
       return;
@@ -1477,6 +1498,7 @@ els.searchForm.addEventListener('submit', async (e) => {
     }, h('strong', null, r.name), r.area ? h('span', null, r.area) : null)));
     els.searchResults.querySelector('button')?.focus();
   } catch (err) {
+    if (seq !== searchSeq) return;
     els.searchResults.replaceChildren(h('p', { class: 'search-empty' }, err.message));
   }
 });

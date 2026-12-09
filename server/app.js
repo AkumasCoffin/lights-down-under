@@ -5,8 +5,9 @@ import fastifyCookie from '@fastify/cookie';
 import fastifyMultipart from '@fastify/multipart';
 import fastifyRateLimit from '@fastify/rate-limit';
 import { config, root, uploadsDir } from './config.js';
-import { clientIp } from './util.js';
+import { clientKey } from './util.js';
 import { purgeExpiredSessions } from './auth.js';
+import { purgeGeocodeCache } from './geo.js';
 import publicRoutes from './routes/public.js';
 import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
@@ -61,8 +62,12 @@ export async function buildApp(opts = {}) {
   });
   await app.register(fastifyRateLimit, {
     global: false,
-    keyGenerator: clientIp,
-    errorResponseBuilder: () => ({ statusCode: 429, error: 'Too many attempts. Wait a few minutes, then try again.' }),
+    keyGenerator: clientKey,
+    // The plugin throws whatever this returns, and the error handler below sends err.message.
+    errorResponseBuilder: (request, context) => Object.assign(
+      new Error('Too many attempts. Wait a few minutes, then try again.'),
+      { statusCode: context.statusCode || 429 },
+    ),
   });
 
   app.addHook('onRequest', async (request, reply) => {
@@ -80,6 +85,7 @@ export async function buildApp(opts = {}) {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     reply.header('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()');
+    if (config.secureCookies) reply.header('Strict-Transport-Security', 'max-age=31536000');
     if (request.url.startsWith('/api/') && !reply.getHeader('Cache-Control')) {
       reply.header('Cache-Control', 'no-store');
     }
@@ -143,8 +149,9 @@ export async function buildApp(opts = {}) {
     return reply.code(404).type('text/html').sendFile('404.html');
   });
 
-  purgeExpiredSessions();
-  const timer = setInterval(purgeExpiredSessions, 6 * 60 * 60 * 1000);
+  const housekeeping = () => { purgeExpiredSessions(); purgeGeocodeCache(); };
+  housekeeping();
+  const timer = setInterval(housekeeping, 6 * 60 * 60 * 1000);
   timer.unref();
 
   return app;

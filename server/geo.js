@@ -30,6 +30,11 @@ function throttled(fn) {
 const getCache = db.prepare('SELECT value, created_at FROM geocode_cache WHERE key = ?');
 const putCache = db.prepare('INSERT OR REPLACE INTO geocode_cache (key, value, created_at) VALUES (?, ?, ?)');
 
+/** Deletes cached lookups past their expiry, so unique searches can't grow the cache forever. */
+export function purgeGeocodeCache() {
+  db.prepare('DELETE FROM geocode_cache WHERE created_at < ?').run(Date.now() - CACHE_MS);
+}
+
 async function cachedFetch(key, url, timeoutMs = 8000) {
   const hit = getCache.get(key);
   if (hit && Date.now() - hit.created_at < CACHE_MS) return JSON.parse(hit.value);

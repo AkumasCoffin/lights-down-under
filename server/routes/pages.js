@@ -36,8 +36,12 @@ async function indexHtml() {
 }
 
 function setMeta(html, attr, key, value) {
+  // Function replacements throughout: a string replacement would treat "$'" or "$&" in a
+  // display's title as a pattern and splice other parts of the page into the tag.
   const re = new RegExp(`(<meta ${attr}="${key}" content=")[^"]*(">)`);
-  return re.test(html) ? html.replace(re, `$1${esc(value)}$2`) : html.replace('</head>', `  <meta ${attr}="${key}" content="${esc(value)}">\n</head>`);
+  return re.test(html)
+    ? html.replace(re, (_, open, close) => `${open}${esc(value)}${close}`)
+    : html.replace('</head>', () => `  <meta ${attr}="${key}" content="${esc(value)}">\n</head>`);
 }
 
 function shareDescription(row) {
@@ -61,8 +65,8 @@ async function renderIndex(request) {
   const title = `${row.title} · Christmas lights in ${row.suburb || STATE_NAMES[row.state] || 'Australia'}`;
   const description = shareDescription(row);
   const url = abs(`/?d=${row.id}`);
-  html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(`${row.title} · Lights Down Under`)}</title>`);
-  html = html.replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${esc(url)}">`);
+  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(`${row.title} · Lights Down Under`)}</title>`);
+  html = html.replace(/<link rel="canonical" href="[^"]*">/, () => `<link rel="canonical" href="${esc(url)}">`);
   html = setMeta(html, 'name', 'description', description);
   html = setMeta(html, 'property', 'og:type', 'article');
   html = setMeta(html, 'property', 'og:url', url);
@@ -78,7 +82,15 @@ async function renderIndex(request) {
 // ---------------------------------------------------------------------------
 // Share images: 1200×630 JPEG crops of the display's photo (Facebook's preferred size and format).
 
-async function shareImage(row) {
+const making = new Map();
+/** Concurrent first requests for the same image share one generation. */
+function shareImage(row) {
+  const key = `${row.id}-${row.photo}`;
+  if (!making.has(key)) making.set(key, makeShareImage(row).finally(() => making.delete(key)));
+  return making.get(key);
+}
+
+async function makeShareImage(row) {
   const file = path.join(ogDir, `${row.id}-${row.photo}.jpg`);
   try {
     return await fs.readFile(file);
@@ -92,9 +104,12 @@ async function shareImage(row) {
     .jpeg({ quality: 82, mozjpeg: true })
     .toBuffer();
   await fs.mkdir(ogDir, { recursive: true });
-  // Drop images made from an older photo of this display.
-  for (const old of await fs.readdir(ogDir)) if (old.startsWith(`${row.id}-`)) await fs.rm(path.join(ogDir, old), { force: true });
-  await fs.writeFile(file, jpg);
+  // Write then rename, so a reader never sees half a file; then drop images of older photos.
+  await fs.writeFile(`${file}.tmp`, jpg);
+  await fs.rename(`${file}.tmp`, file);
+  for (const old of await fs.readdir(ogDir)) {
+    if (old.startsWith(`${row.id}-`) && old !== path.basename(file)) await fs.rm(path.join(ogDir, old), { force: true });
+  }
   return jpg;
 }
 

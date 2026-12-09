@@ -5,7 +5,22 @@ import { storage } from './storage.js';
 sharp.cache(false);
 
 const ACCEPTED = new Set(['jpeg', 'png', 'webp', 'avif', 'heif', 'gif', 'tiff']);
-const PIXEL_LIMIT = 60_000_000;
+const PIXEL_LIMIT = 40_000_000; // ~48 MP phone photos fit; bigger "decompression bombs" don't
+const MAX_SIZE = 1600;          // the largest variant: everything else is made from this
+
+// Decoding and encoding are CPU and memory heavy: process at most two photos at once.
+let running = 0;
+const waiting = [];
+async function twoAtATime(fn) {
+  if (running >= 2) await new Promise((resolve) => waiting.push(resolve));
+  running++;
+  try {
+    return await fn();
+  } finally {
+    running--;
+    waiting.shift()?.();
+  }
+}
 
 /**
  * Every photo is stored at three sizes, each as AVIF (smallest) and WebP (fallback):
@@ -31,7 +46,11 @@ const MIME = { avif: 'image/avif', webp: 'image/webp' };
  * resizes, and re-encodes. Re-encoding drops all metadata, including GPS EXIF.
  * Returns { id, width, height, placeholder } where placeholder is a tiny blurred data URI.
  */
-export async function savePhoto(buffer) {
+export function savePhoto(buffer) {
+  return twoAtATime(() => processPhoto(buffer));
+}
+
+async function processPhoto(buffer) {
   let meta;
   try {
     meta = await sharp(buffer, { limitInputPixels: PIXEL_LIMIT }).metadata();
@@ -43,10 +62,16 @@ export async function savePhoto(buffer) {
   }
 
   const id = crypto.randomBytes(12).toString('hex');
-  const base = sharp(buffer, { limitInputPixels: PIXEL_LIMIT, failOn: 'error', animated: false }).rotate();
 
   let encoded;
   try {
+    // Decode the upload once, shrunk to the largest size we keep; every variant starts from that.
+    const { data, info } = await sharp(buffer, { limitInputPixels: PIXEL_LIMIT, failOn: 'error', animated: false })
+      .rotate()
+      .resize({ width: MAX_SIZE, height: MAX_SIZE, fit: 'inside', withoutEnlargement: true })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const base = sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } });
     const jobs = [];
     for (const [variant, opts] of Object.entries(VARIANTS)) {
       const resized = base.clone().resize(opts.resize);

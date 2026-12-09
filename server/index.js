@@ -2,10 +2,19 @@ import { buildApp } from './app.js';
 import { config } from './config.js';
 import { db } from './db.js';
 
-const app = await buildApp();
+// IP_HASH_SALT also signs owners' edit links, so a known default would let anyone forge them.
+if (config.isProd && (config.ipHashSalt === 'dev-only-salt' || config.ipHashSalt.length < 16)) {
+  console.error([
+    'IP_HASH_SALT is missing or too short. Generate one with:',
+    `  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`,
+    'and put it in .env. Changing it later breaks existing edit links.',
+  ].join('\n'));
+  process.exit(1);
+}
 
-if (config.isProd && config.ipHashSalt === 'dev-only-salt') {
-  app.log.warn('IP_HASH_SALT is not set. Set it in .env before going live.');
+const app = await buildApp();
+if (config.isProd && !(config.turnstileSiteKey && config.turnstileSecret)) {
+  app.log.warn('Turnstile is off (TURNSTILE_SITE_KEY and TURNSTILE_SECRET must both be set), so the add form has no spam check.');
 }
 const users = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
 if (!users) {
