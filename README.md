@@ -53,7 +53,7 @@ As root on the server:
 curl -fsSL https://raw.githubusercontent.com/AkumasCoffin/lights-down-under/main/deploy/install.sh | bash
 ```
 
-It installs Node 24 and git if needed, creates the `ldu` system user the app runs as, clones the app to `/opt/ldu/app`, generates `.env`, starts the app under pm2 (as the `ldu` user, installing pm2 if needed), adds a nightly backup, and asks you to create the first owner account. Then point your Cloudflare tunnel at it (step 5 below).
+It installs git if needed and uses the server's Node if it's 22.13 or newer. If it's older, it leaves that Node alone for your other apps and puts an official Node 24 build in `/opt/ldu/node` for this app only. It then creates the `ldu` system user the app runs as, clones the app to `/opt/ldu/app`, generates `.env`, starts the app under pm2 (as the `ldu` user, installing pm2 if needed), adds a nightly backup, and asks you to create the first owner account. Then point your Cloudflare tunnel at it (step 5 below).
 
 **To update,** run the same command again. It pulls the latest code, reinstalls dependencies and reloads the app in pm2. Your `.env`, database and photos are left alone.
 
@@ -64,7 +64,8 @@ The manual steps below do the same thing by hand.
 ### 1. Install Node and the app
 
 ```bash
-# Debian/Ubuntu: Node 24 from NodeSource
+# Debian/Ubuntu: Node 22.13+ and git. If your distro's Node is older and other apps
+# depend on it, use the quick install above instead: it gives this app its own Node.
 curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
 apt-get install -y nodejs git
 
