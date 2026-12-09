@@ -57,7 +57,7 @@ It installs git if needed and uses the server's Node if it's 22.13 or newer. If 
 
 **To update,** run the same command again. It pulls the latest code, reinstalls dependencies and reloads the app in pm2. Your `.env`, database and photos are left alone.
 
-> **Why a separate `ldu` user?** The app handles uploads from the public internet. Running it as a no-login user means a bug in it, or in the image decoder, can only reach the app's own folder, not the rest of the server. pm2 starts it as that user via `uid`/`gid` in `ecosystem.config.cjs`.
+> **Why a separate `ldu` user?** The app handles uploads from the public internet. Running it as a no-login user means a bug in it, or in the image decoder, can't touch the rest of the server. The code is owned by root and only readable by `ldu`; the app can write only to `data/` and read `.env`, so it can't change its own code or the pm2 config root runs. pm2 starts it as that user via `uid`/`gid` in `ecosystem.config.cjs` (set `LDU_USER` when running pm2 if you used a different user name).
 
 The manual steps below do the same thing by hand.
 
@@ -70,15 +70,16 @@ curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
 apt-get install -y nodejs git
 
 useradd --system --create-home --home-dir /opt/ldu --shell /usr/sbin/nologin ldu
-runuser -u ldu -- git clone https://github.com/AkumasCoffin/lights-down-under.git /opt/ldu/app
+git clone https://github.com/AkumasCoffin/lights-down-under.git /opt/ldu/app   # as root: the app can't edit its code
 cd /opt/ldu/app
-runuser -u ldu -- npm ci --omit=dev
+npm ci --omit=dev
+mkdir -p data && chown -R ldu:ldu data && chmod 750 data
 ```
 
 ### 2. Configure
 
 ```bash
-runuser -u ldu -- cp .env.example .env
+cp .env.example .env && chown root:ldu .env && chmod 640 .env
 nano .env
 ```
 
@@ -147,7 +148,7 @@ Copy `data/backups/` and `data/uploads/` off the server with whatever you alread
 
 ### Updating
 
-Run the install command again. By hand: `cd /opt/ldu/app && runuser -u ldu -- git pull && runuser -u ldu -- npm ci --omit=dev && pm2 reload ldu`.
+Run the install command again. By hand: `cd /opt/ldu/app && git pull && npm ci --omit=dev && pm2 reload ldu`.
 Database changes run automatically on startup.
 
 ---

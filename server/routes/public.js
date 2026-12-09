@@ -2,7 +2,7 @@ import { db } from '../db.js';
 import { config, currentSeason, inAustralia } from '../config.js';
 import { hashIp } from '../auth.js';
 import { savePhoto, deletePhoto, photoUrls, PhotoError } from '../images.js';
-import { searchPlaces, reverseGeocode, GeoBusyError } from '../geo.js';
+import { searchPlaces, reverseGeocode, reverseAddress, GeoBusyError } from '../geo.js';
 import { verifyTurnstile } from '../turnstile.js';
 import { clientIp } from '../util.js';
 import { ratingSummaries, ratingSummary, NO_RATING } from './ratings.js';
@@ -70,6 +70,24 @@ export default async function publicRoutes(app) {
       request.log.warn({ err }, 'geocode failed');
       const busy = err instanceof GeoBusyError;
       return reply.code(busy ? 503 : 502).send({ error: 'Address search isn’t responding. Try again in a moment.' });
+    }
+  });
+
+  // Address at a map point, so dropping the pin can fill in the form.
+  app.get('/api/reverse', {
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
+    const lat = Number(request.query.lat);
+    const lng = Number(request.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inAustralia(lat, lng)) {
+      return reply.code(400).send({ error: 'That spot isn’t in Australia.' });
+    }
+    try {
+      return await reverseAddress(lat, lng);
+    } catch (err) {
+      request.log.warn({ err }, 'reverse geocode failed');
+      const busy = err instanceof GeoBusyError;
+      return reply.code(busy ? 503 : 502).send({ error: 'Address lookup isn’t responding. Type the address in instead.' });
     }
   });
 

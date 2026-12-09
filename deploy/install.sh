@@ -147,21 +147,24 @@ chown "$APP_USER:$APP_USER" "$BASE_DIR"
 
 # ---------------------------------------------------------------------------
 step "Code"
-cd "$BASE_DIR"   # somewhere the app user can read
+# The code is owned by root and only readable by the app, so a compromised app can't change its
+# own code or the pm2 config that root runs. Only data/ (and reading .env) belongs to the app user.
+cd "$BASE_DIR"
 if (( FRESH )); then
-  as_app git clone --quiet --branch "$BRANCH" "$REPO" "$APP_DIR"
+  git clone --quiet --branch "$BRANCH" "$REPO" "$APP_DIR"
   ok "Cloned $REPO into $APP_DIR"
 else
-  before=$(as_app git -C "$APP_DIR" rev-parse --short HEAD)
-  as_app git -C "$APP_DIR" pull --quiet --ff-only origin "$BRANCH" \
+  chown -R root:root "$APP_DIR"   # earlier versions left the code owned by the app user
+  before=$(git -C "$APP_DIR" rev-parse --short HEAD)
+  git -C "$APP_DIR" pull --quiet --ff-only origin "$BRANCH" \
     || die "git pull failed. Someone may have edited files in $APP_DIR directly; check 'git -C $APP_DIR status'."
-  after=$(as_app git -C "$APP_DIR" rev-parse --short HEAD)
+  after=$(git -C "$APP_DIR" rev-parse --short HEAD)
   if [[ $before == "$after" ]]; then ok "Already up to date ($after)"; else ok "Updated $before → $after"; fi
 fi
 cd "$APP_DIR"
 
 step "Dependencies"
-quiet as_app npm ci --omit=dev --no-audit --no-fund --no-update-notifier --loglevel=error
+quiet env PATH="$(dirname "$NODE_BIN"):$PATH" npm ci --omit=dev --no-audit --no-fund --no-update-notifier --loglevel=error
 ok "Installed"
 
 # ---------------------------------------------------------------------------
@@ -174,7 +177,7 @@ else
   echo "    Leave blank to add later; the public form has no spam check until you do."
   ts_site=$(ask "Turnstile site key" "")
   ts_secret=$(ask "Turnstile secret key" "")
-  salt=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+  salt=$("$NODE_BIN" -e"console.log(require('crypto').randomBytes(32).toString('hex'))")
 
   cp .env.example .env
   set_env() { # set_env KEY VALUE  (replaces "KEY=..." line)
@@ -189,11 +192,13 @@ else
   set_env IP_HASH_SALT "$salt"
   set_env TURNSTILE_SITE_KEY "$ts_site"
   set_env TURNSTILE_SECRET "$ts_secret"
-  chown "$APP_USER:$APP_USER" .env
-  chmod 600 .env
-  ok "Wrote .env (secret salt generated, readable only by $APP_USER)"
+  ok "Wrote .env (secret salt generated)"
 fi
-as_app mkdir -p data
+chown "root:$APP_USER" .env   # root edits it; the app can only read it
+chmod 640 .env
+mkdir -p data
+chown -R "$APP_USER:$APP_USER" data
+chmod 750 data
 PORT=$(grep -E '^PORT=' .env | cut -d= -f2 || true); PORT=${PORT:-3000}
 
 # ---------------------------------------------------------------------------
@@ -250,7 +255,11 @@ else
   die "Fix the error above, then run this script again."
 fi
 if ! ls /etc/systemd/system/pm2-*.service >/dev/null 2>&1; then
-  warn "pm2 isn't set to start on boot. Run 'pm2 startup' once, then 'pm2 save'."
+  if [[ -d /run/systemd/system ]] && quiet pm2_cmd startup systemd -u root --hp /root && quiet pm2_cmd save; then
+    ok "pm2 will now start on boot (pm2-root service)"
+  else
+    warn "pm2 isn't set to start on boot. Run 'pm2 startup' once, then 'pm2 save'."
+  fi
 fi
 
 step "Nightly backup"

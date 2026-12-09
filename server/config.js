@@ -1,10 +1,14 @@
+import fs from 'node:fs';
 import path from 'node:path';
+import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// .env wins over variables inherited from whoever started the app (pm2 passes on the shell's
+// environment), so a stray PORT or HOST in an admin's shell can't change where the app listens.
 try {
-  process.loadEnvFile(path.join(root, '.env'));
+  Object.assign(process.env, parseEnv(fs.readFileSync(path.join(root, '.env'), 'utf8')));
 } catch {
   // no .env file – rely on real environment variables
 }

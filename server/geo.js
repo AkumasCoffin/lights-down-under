@@ -79,6 +79,28 @@ export async function searchPlaces(query) {
     .filter((r) => inAustralia(r.lat, r.lng));
 }
 
+/**
+ * Street address at a point, for filling in the form when someone drops the pin.
+ * { street, exact, suburb, state, postcode, inAu }. exact = a house number was found.
+ */
+export async function reverseAddress(lat, lng) {
+  const key = `ra:${lat.toFixed(5)},${lng.toFixed(5)}`;
+  const url = `${NOMINATIM}/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${lat}&lon=${lng}`;
+  const r = await cachedFetch(key, url);
+  const a = r.address;
+  if (r.error || !a) return { street: null, exact: false, suburb: null, state: null, postcode: null, inAu: null };
+  if (a.country_code !== 'au') return { street: null, exact: false, suburb: null, state: null, postcode: null, inAu: false };
+  const road = a.road || a.pedestrian || a.residential || a.footway || null;
+  return {
+    street: road ? [a.house_number, road].filter(Boolean).join(' ') : null,
+    exact: Boolean(a.house_number && road),
+    suburb: locality(a),
+    state: stateCode(a),
+    postcode: a.postcode || null,
+    inAu: true,
+  };
+}
+
 export async function reverseGeocode(lat, lng) {
   const key = `r:${lat.toFixed(4)},${lng.toFixed(4)}`;
   const url = `${NOMINATIM}/reverse?format=jsonv2&addressdetails=1&zoom=16&lat=${lat}&lon=${lng}`;

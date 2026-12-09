@@ -12,6 +12,10 @@ const interpreter = process.env.LDU_NODE || (fs.existsSync(privateNode) ? privat
 
 const user = process.env.LDU_USER || 'ldu';
 const runAsUser = typeof process.getuid === 'function' && process.getuid() === 0;
+if (!runAsUser) {
+  const me = require('node:os').userInfo().username;
+  if (me !== user) console.warn(`[ldu] pm2 isn't running as root, so the app will run as "${me}", not "${user}", and may not be able to read .env or data/.`);
+}
 
 module.exports = {
   apps: [
@@ -27,7 +31,7 @@ module.exports = {
         HOME: path.resolve(__dirname, '..'),
       },
       autorestart: true,
-      max_memory_restart: '400M',
+      max_memory_restart: '1G', // photo processing can briefly use a few hundred MB
       restart_delay: 3000,
       kill_timeout: 5000,
       time: true,

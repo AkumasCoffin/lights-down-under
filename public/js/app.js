@@ -157,6 +157,7 @@ function setMode(mode) {
   els.stage.classList.remove('sheet-expanded');
   els.addBtn.hidden = mode !== 'browse';
   if (mode !== 'add') {
+    state.onMapClick = null;
     clearPin();
     els.crosshair.hidden = true;
   }
@@ -562,7 +563,7 @@ function openAdd() {
     h('option', { value: '' }, 'Choose…'), cfg.states.map((s) => h('option', { value: s }, s)));
   const postcode = input('postcode', { maxlength: 4, inputmode: 'numeric', autocomplete: 'postal-code' });
   const findBtn = h('button', { class: 'btn btn-primary', type: 'button' }, icon('search'), 'Find on map');
-  const locStatus = h('p', { class: 'loc-status' }, 'Enter the address, then find it on the map.');
+  const locStatus = h('p', { class: 'loc-status' }, 'Type the address and find it on the map, or place the pin yourself and we’ll fill in the address.');
   const setPinBtn = h('button', { class: 'btn btn-primary', type: 'button', hidden: true }, icon('pin'), 'Set pin here');
   const myLocBtn = h('button', { class: 'btn', type: 'button', hidden: true }, icon('locate'), 'Use my location');
   const placeBtn = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Place the pin myself');
@@ -690,22 +691,71 @@ function openAdd() {
       clearPin();
       positionCrosshair();
       locStatus.className = 'loc-status';
-      locStatus.textContent = 'Move the map until the pin sits on the house.';
+      locStatus.textContent = 'Move the map until the pin sits on the house, or tap the house.';
     }
   }
 
-  function setPin(latlng, message) {
+  // ----- Filling the address in from the pin
+  // Fields filled in from the map are marked; typing in a field unmarks it. Only empty or
+  // still-marked fields get replaced, so nothing the person typed is ever overwritten.
+  const addressInputs = { street, suburb, state: stateSel, postcode };
+  for (const el of Object.values(addressInputs)) {
+    el.addEventListener('input', () => { delete el.dataset.auto; });
+  }
+  let lookupSeq = 0;
+  async function fillFromPin(latlng) {
+    const seq = ++lookupSeq;
+    locStatus.className = 'loc-status is-set';
+    locStatus.textContent = 'Pin set. Looking up the address…';
+    let place;
+    try {
+      place = await api(`/api/reverse?lat=${latlng.lat.toFixed(6)}&lng=${latlng.lng.toFixed(6)}`);
+    } catch (err) {
+      if (seq === lookupSeq) locStatus.textContent = `Pin set. ${err.message}`;
+      return;
+    }
+    if (seq !== lookupSeq || !sections.where.isConnected) return; // a newer pin, or the form closed
+    if (place.inAu === false) {
+      locStatus.className = 'loc-status';
+      locStatus.textContent = 'That spot looks like it’s outside Australia. Move the pin onto the house.';
+      return;
+    }
+    const values = { street: place.street, suburb: place.suburb, state: place.state, postcode: place.postcode };
+    let filled = 0;
+    for (const [key, el] of Object.entries(addressInputs)) {
+      const v = values[key];
+      if (!v || (el.value.trim() && !el.dataset.auto)) continue;
+      if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === v)) continue;
+      el.value = v;
+      el.dataset.auto = '1';
+      filled++;
+    }
+    const streetFilled = Boolean(street.dataset.auto) && street.value === values.street;
+    if (streetFilled && !place.exact) {
+      locStatus.textContent = 'Pin set. We filled in the street but couldn’t find the house number, so add it above.';
+      street.focus({ preventScroll: true });
+    } else if (streetFilled) {
+      locStatus.textContent = 'Pin set and address filled in. Check it’s right, and edit it if not.';
+    } else if (filled) {
+      locStatus.textContent = 'Pin set. Check the address above still matches.';
+    } else {
+      locStatus.textContent = 'Pin set. Drag it if it’s not quite right.';
+    }
+  }
+
+  function setPin(latlng, message, { lookup = true } = {}) {
     setLocating(false);
     clearPin();
     state.pin = latlng;
     state.pinMarker = L.marker(latlng, { icon: markerIcon('amber'), draggable: true, keyboard: true, title: 'Display location (drag to adjust)' }).addTo(map);
     state.pinMarker.on('dragend', () => {
       state.pin = state.pinMarker.getLatLng();
-      locStatus.textContent = 'Pin moved. Thanks!';
+      fillFromPin(state.pin);
     });
     locStatus.className = 'loc-status is-set';
     locStatus.textContent = message;
-    placeBtn.textContent = 'Place the pin myself instead';
+    placeBtn.textContent = 'Move the pin';
+    if (lookup) fillFromPin(latlng);
   }
 
   async function findOnMap() {
@@ -725,7 +775,7 @@ function openAdd() {
         focusOn([best.lat, best.lng], best.exact ? 19 : 17);
         setPin(L.latLng(best.lat, best.lng), best.exact
           ? 'Found it. Drag the pin if it’s not on the right house.'
-          : 'We found the street but not the house number. Drag the pin onto the house.');
+          : 'We found the street but not the house number. Drag the pin onto the house.', { lookup: false });
         return;
       }
       // Couldn't find the street: centre on the suburb and let them place the pin.
@@ -748,8 +798,14 @@ function openAdd() {
   });
   setPinBtn.addEventListener('click', () => {
     if (map.getZoom() < 15) return toast('Zoom in closer first so the pin lands on the house');
-    setPin(map.containerPointToLatLng(visibleCenter()), 'Pin set. Drag it if it’s not quite right.');
+    setPin(map.containerPointToLatLng(visibleCenter()), 'Pin set.');
   });
+  // While placing the pin, tapping the map drops it there.
+  state.onMapClick = (e) => {
+    if (!locating) return;
+    if (map.getZoom() < 15) return toast('Zoom in closer first so the pin lands on the house');
+    setPin(e.latlng, 'Pin set.');
+  };
   myLocBtn.addEventListener('click', () => locateMe(18));
 
   // Step validation (the server checks everything again)
@@ -898,6 +954,7 @@ function showSubmitted(isOwner) {
 }
 
 els.addBtn.addEventListener('click', openAdd);
+map.on('click', (e) => state.onMapClick?.(e));
 map.on('resize', () => { if (!els.crosshair.hidden) positionCrosshair(); });
 window.addEventListener('resize', () => { if (!els.crosshair.hidden) positionCrosshair(); });
 

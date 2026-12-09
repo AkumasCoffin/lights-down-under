@@ -43,7 +43,10 @@ function allowedOrigin(origin) {
 
 export async function buildApp(opts = {}) {
   const app = Fastify({
-    logger: opts.logger ?? { level: config.isProd ? 'info' : 'debug' },
+    // In production, log only warnings and errors: pm2 doesn't rotate logs, and a line per request
+    // over the Christmas rush would fill the disk.
+    logger: opts.logger ?? { level: config.isProd ? 'warn' : 'debug' },
+    disableRequestLogging: config.isProd,
     bodyLimit: 64 * 1024,
     trustProxy: '127.0.0.1',
   });

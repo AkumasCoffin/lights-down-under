@@ -30,7 +30,7 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts) => {
   if (String(url).includes('nominatim')) {
     return new Response(JSON.stringify({
-      address: { suburb: 'Tamworth', state: 'New South Wales', 'ISO3166-2-lvl4': 'AU-NSW', postcode: '2340', country_code: 'au' },
+      address: { house_number: '345', road: 'Peel Street', suburb: 'Tamworth', state: 'New South Wales', 'ISO3166-2-lvl4': 'AU-NSW', postcode: '2340', country_code: 'au' },
     }), { status: 200 });
   }
   return realFetch(url, opts);
@@ -313,4 +313,12 @@ test('leaderboard weights by number of ratings and filters by state', async () =
   assert.equal(board.entries[0].rank, 1);
   assert.equal((await app.inject({ url: '/api/leaderboard?state=WA' })).json().entries.length, 0);
   assert.equal((await app.inject({ url: '/api/leaderboard?state=XX' })).statusCode, 400);
+});
+
+test('reverse lookup fills in the address for a pin', async () => {
+  const res = await app.inject({ url: '/api/reverse?lat=-31.0905&lng=150.9291' });
+  assert.equal(res.statusCode, 200, res.body);
+  assert.deepEqual(res.json(), { street: '345 Peel Street', exact: true, suburb: 'Tamworth', state: 'NSW', postcode: '2340', inAu: true });
+  assert.equal((await app.inject({ url: '/api/reverse?lat=51.5&lng=-0.12' })).statusCode, 400);
+  assert.equal((await app.inject({ url: '/api/reverse?lat=abc&lng=1' })).statusCode, 400);
 });
