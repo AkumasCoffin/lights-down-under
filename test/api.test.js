@@ -433,3 +433,12 @@ test('owners get an edit link by email and can edit with it', async () => {
     setTransport(null);
   }
 });
+
+test('site files are revalidated so updates show up straight away', async () => {
+  const res = await app.inject({ url: '/js/app.js' });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['cache-control'], 'public, max-age=0');
+  assert.ok(res.headers.etag, 'has an ETag');
+  const again = await app.inject({ url: '/js/app.js', headers: { 'if-none-match': res.headers.etag } });
+  assert.equal(again.statusCode, 304);
+});

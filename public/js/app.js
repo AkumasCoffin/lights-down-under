@@ -205,6 +205,12 @@ function renderBrowse() {
     );
   } else {
     body.push(h('h2', { class: 'panel-title' }, `${inView.length} ${inView.length === 1 ? 'display' : 'displays'} on this map`));
+    // The suburb in the middle of the view gets a shortcut to its leaderboard.
+    const here = inView.find((d) => d.suburb && d.state);
+    if (here) {
+      body.push(h('button', { class: 'btn btn-ghost suburb-top', type: 'button', onclick: () => openLeaderboard(here.state, here.suburb) },
+        icon('trophy'), `Top rated in ${here.suburb}`));
+    }
   }
 
   if (inView.length && map.getZoom() > 6) {
@@ -472,20 +478,29 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
     (state.config.form?.states || []).map((s) => h('option', { value: s, selected: s === stateFilter }, s)));
   filter.addEventListener('change', () => openLeaderboard(filter.value, ''));
 
-  // Suburbs with displays in the chosen state, busiest first.
-  const suburbCounts = new Map();
+  // Every suburb with displays, so a suburb can be picked without choosing a state first.
+  // Grouped by state (just the chosen state's, once one is picked), alphabetical.
+  const byState = new Map();
   for (const d of state.displays) {
-    if (d.state === stateFilter && d.suburb) suburbCounts.set(d.suburb, (suburbCounts.get(d.suburb) || 0) + 1);
+    if (!d.suburb || !d.state || (stateFilter && d.state !== stateFilter)) continue;
+    if (!byState.has(d.state)) byState.set(d.state, new Set());
+    byState.get(d.state).add(d.suburb);
   }
-  const suburbs = [...suburbCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
-  const suburbSelect = stateFilter && suburbs.length ? h('select', { class: 'input top-filter', 'aria-label': 'Suburb or town' },
-    h('option', { value: '' }, `All of ${stateFilter}`),
-    suburbs.map((name) => h('option', { value: name, selected: name === suburbFilter }, name))) : null;
-  suburbSelect?.addEventListener('change', () => openLeaderboard(stateFilter, suburbSelect.value));
+  const stateOrder = state.config.form?.states || [...byState.keys()];
+  const suburbSelect = byState.size ? h('select', { class: 'input top-filter', 'aria-label': 'Suburb or town' },
+    h('option', { value: '' }, stateFilter ? `Every suburb in ${stateFilter}` : 'Pick a suburb or town'),
+    stateOrder.filter((st) => byState.has(st)).map((st) => h('optgroup', { label: st },
+      [...byState.get(st)].sort((a, b) => a.localeCompare(b)).map((name) =>
+        h('option', { value: `${st}|${name}`, selected: st === stateFilter && name === suburbFilter }, name))))) : null;
+  suburbSelect?.addEventListener('change', () => {
+    const [st, name] = suburbSelect.value.split('|');
+    openLeaderboard(st || stateFilter, name || '');
+  });
   const pageLink = stateFilter ? h('p', { class: 'area-link' },
     h('a', { href: areaPath(stateFilter, suburbFilter || null) }, suburbFilter ? `See the ${suburbFilter} page` : `See the ${stateFilter} page`)) : null;
   const listSlot = h('div', { class: 'top-list', 'aria-busy': 'true' }, h('p', { class: 'panel-sub' }, 'Loading…'));
-  const heading = h('h2', { class: 'panel-title', tabindex: '-1' }, 'Top rated this Christmas');
+  const heading = h('h2', { class: 'panel-title', tabindex: '-1' },
+    suburbFilter ? `Top rated in ${suburbFilter}` : stateFilter ? `Top rated in ${stateFilter}` : 'Top rated this Christmas');
 
   els.panelBody.replaceChildren(
     h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeLeaderboard }, icon('back'), 'Map'),

@@ -540,3 +540,5 @@ body { overflow: hidden; }
 .area-link a { color: var(--amber); font-weight: 600; }
 .top-filters { display: grid; gap: 8px; margin: 12px 0 6px; }
 .top-filters .top-filter { margin: 0; }
+.suburb-top { margin: -4px 0 10px -10px; color: var(--amber); padding-inline: 10px; }
+.suburb-top svg { width: 18px; height: 18px; }

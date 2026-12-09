@@ -107,8 +107,10 @@ export async function buildApp(opts = {}) {
     root: path.join(root, 'public'),
     prefix: '/',
     redirect: true,
+    // max-age=0 + ETag: browsers check back each time (a cheap 304 when nothing changed), so an
+    // update is picked up straight away instead of old JS lingering for an hour.
     cacheControl: true,
-    maxAge: config.isProd ? '1h' : 0,
+    maxAge: 0,
   });
   await app.register(fastifyStatic, {
     root: uploadsDir,
