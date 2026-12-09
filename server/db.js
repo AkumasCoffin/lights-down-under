@@ -90,6 +90,22 @@ const migrations = [
   ALTER TABLE displays ADD COLUMN parking          TEXT;
   ALTER TABLE displays ADD COLUMN favourite_detail TEXT;
   `,
+  // 3: star ratings. One per visitor (anonymous cookie) per display per season.
+  `
+  CREATE TABLE ratings (
+    id         INTEGER PRIMARY KEY,
+    display_id INTEGER NOT NULL REFERENCES displays(id) ON DELETE CASCADE,
+    season     INTEGER NOT NULL,
+    voter_hash TEXT NOT NULL,              -- HMAC of the visitor cookie
+    ip_hash    TEXT NOT NULL,              -- HMAC of the IP, to cap ratings per connection
+    stars      INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (display_id, season, voter_hash)
+  );
+  CREATE INDEX ratings_season ON ratings(season, display_id);
+  CREATE INDEX ratings_ip ON ratings(display_id, season, ip_hash);
+  `,
 ];
 
 const { user_version: version } = db.prepare('PRAGMA user_version').get();

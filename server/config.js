@@ -40,6 +40,14 @@ export const config = {
     maxZoom: Number(env.TILE_MAX_ZOOM || 19),
   },
   sessionDays: Number(env.SESSION_DAYS || 14),
+  // Photo storage in Cloudflare R2 (optional). Without these, photos are stored in data/uploads.
+  r2: {
+    accountId: env.R2_ACCOUNT_ID || '',
+    accessKeyId: env.R2_ACCESS_KEY_ID || '',
+    secretAccessKey: env.R2_SECRET_ACCESS_KEY || '',
+    bucket: env.R2_BUCKET || '',
+    mediaUrl: (env.MEDIA_URL || '').replace(/\/$/, ''),
+  },
 };
 
 export const uploadsDir = path.join(config.dataDir, 'uploads');

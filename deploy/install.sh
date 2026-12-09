@@ -197,6 +197,13 @@ as_app mkdir -p data
 PORT=$(grep -E '^PORT=' .env | cut -d= -f2 || true); PORT=${PORT:-3000}
 
 # ---------------------------------------------------------------------------
+# If R2 photo storage is set up, copy any photos still on disk into the bucket (skips ones already there).
+if grep -qE '^R2_BUCKET=.+' .env; then
+  step "Photos in R2"
+  quiet as_app "$NODE_BIN" --disable-warning=ExperimentalWarning scripts/media-sync.js     || die "Couldn't reach the R2 bucket. Check the R2_* settings in .env (details in $LOG)."
+  ok "$(tail -n 1 "$LOG")"
+fi
+
 step "pm2"
 # Use the pm2 you already have. A piped script doesn't load your shell profile, so look for one
 # installed through nvm or similar too.

@@ -4,6 +4,7 @@ import { requireUser, requireOwner, hashPassword, validatePassword } from '../au
 import { deletePhoto, photoUrls } from '../images.js';
 import { REPORT_REASONS } from './public.js';
 import { detailsFromRow } from '../fields.js';
+import { ratingSummary } from './ratings.js';
 
 const STATUSES = ['pending', 'approved', 'rejected'];
 
@@ -25,6 +26,7 @@ function adminDisplay(row, reports) {
     reviewedAt: row.reviewed_at,
     reviewedBy: row.reviewer_email || null,
     ...detailsFromRow(row),
+    rating: ratingSummary(row.id, row.season),
     reports: reports?.map((r) => ({ reason: REPORT_REASONS[r.reason] || r.reason, note: r.note, createdAt: r.created_at })),
   };
 }

@@ -97,5 +97,14 @@ for (const [title, suburb, state, lat, lng] of [['New one on Bridge St', 'West T
     VALUES (?, '', ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`).run(title, lat, lng, suburb, state, photo.id, photo.width, photo.height, photo.placeholder, currentSeason(), Date.now());
   applyDetails(Number(lastInsertRowid), lat > -32 ? 2 : 4);
 }
+// Some star ratings so the leaderboard has something on it.
+const addRating = db.prepare(`INSERT INTO ratings (display_id, season, voter_hash, ip_hash, stars, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+for (const { id } of db.prepare(`SELECT id FROM displays WHERE status = 'approved'`).all()) {
+  const votes = (id * 7) % 16;
+  for (let v = 0; v < votes; v++) {
+    const stars = Math.max(1, Math.min(5, 5 - ((id + v * 3) % 7 === 0 ? 2 : 0) - ((id * v) % 5 === 0 ? 1 : 0) - (id % 4 === 0 ? 1 : 0)));
+    addRating.run(id, currentSeason(), `demo-voter-${id}-${v}`, `demo-ip-${v}`, stars, Date.now(), Date.now());
+  }
+}
 console.log(`Seeded ${places.length + 2} demo displays into ${config.dataDir}`);
 db.close();

@@ -14,7 +14,8 @@
     "backup": "node --disable-warning=ExperimentalWarning scripts/backup.js",
     "og": "node scripts/make-og.js",
     "seed:demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js",
-    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\""
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\"",
+    "media:sync": "node --disable-warning=ExperimentalWarning scripts/media-sync.js"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
@@ -22,6 +23,7 @@
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "aws4fetch": "^1.0.20",
     "fastify": "^5.12.8",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",

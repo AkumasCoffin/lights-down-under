@@ -152,6 +152,24 @@ Database changes run automatically on startup.
 
 ---
 
+## Photo storage (Cloudflare R2)
+
+Photos are stored in `data/uploads` and served by the app unless R2 is set up. With R2, uploads go to your bucket and visitors load them straight from its custom domain, so they never touch your server.
+
+1. In the Cloudflare dashboard, open the bucket → **Settings → Custom Domains** and connect `media.ldu.forcequit.xyz`.
+2. **R2 → Manage API tokens → Create API token**: permission **Object Read & Write**, limited to that bucket. Note the access key ID, the secret, and your account ID.
+3. Add to `/opt/ldu/app/.env`:
+   ```
+   R2_ACCOUNT_ID=…
+   R2_ACCESS_KEY_ID=…
+   R2_SECRET_ACCESS_KEY=…
+   R2_BUCKET=your-bucket-name
+   MEDIA_URL=https://media.ldu.forcequit.xyz
+   ```
+4. Run the install script again (or `runuser -u ldu -- npm run media:sync` and `pm2 restart ldu`). It copies existing photos into the bucket, skipping any already there. The local copies stay in `data/uploads` until you delete them.
+
+Each photo is already stored at three sizes in AVIF and WebP when it's uploaded, so Cloudflare Images / image transformations aren't needed. Files are uploaded with a one-year immutable cache header.
+
 ## Map tiles
 
 By default the map uses OpenStreetMap's standard tiles, darkened in CSS. That's fine for testing, but OSM's [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) isn't meant for a busy public app. Before launch, switch to a provider built for app traffic. **Stadia Maps** is free for non-commercial sites:
@@ -194,6 +212,15 @@ Turnstile is skipped when its keys aren't set. `npm run og` regenerates the link
 | GET | `/api/admin/summary`, `/api/admin/displays?view=pending\|reported\|approved\|rejected&season=` | signed in |
 | PATCH / DELETE | `/api/admin/displays/:id` | signed in |
 | GET / POST / DELETE | `/api/admin/users` | owners |
+| GET | `/api/ratings/mine` | the visitor's own ratings this season |
+| POST | `/api/displays/:id/rating` `{stars: 1-5}` | public, 40/hour; one per visitor per display, can be changed |
+| GET | `/api/leaderboard?state=` | public, top 25 this season |
+
+### Ratings and the leaderboard
+
+Visitors don't sign in, so each browser gets an anonymous random cookie (`ldu_voter`, stored only as a keyed hash). One rating per cookie per display per season, which the visitor can change. Clearing cookies gets another vote, so each internet connection can add at most 3 ratings to a display (enough for a household). Owners can't rate a display they submitted from the same connection.
+
+The leaderboard ranks by a weighted average: every display starts with 3 imaginary 3.5-star votes, so a single 5-star rating can't beat a display with dozens of 4.8s. Ratings reset each season.
 
 ### Submitting a display
 

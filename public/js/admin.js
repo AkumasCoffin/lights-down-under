@@ -213,7 +213,7 @@ function reviewCard(d) {
     h('p', { class: 'meta' }, placeText(d), ' – ', h('a', { href: osm, target: '_blank', rel: 'noopener' }, 'see the location')),
     h('div', { class: 'review-details' }, detailSections(d, state.form)),
     descEl ? h('div', { class: 'detail-block' }, h('h3', null, 'More info'), descEl) : null,
-    h('p', { class: 'meta' }, `Submitted ${ago(d.createdAt)}`, d.reviewedBy ? `, reviewed by ${d.reviewedBy}` : ''),
+    h('p', { class: 'meta' }, `Submitted ${ago(d.createdAt)}`, d.reviewedBy ? `, reviewed by ${d.reviewedBy}` : '', d.rating?.count ? `. Rated ${d.rating.avg.toFixed(1)} from ${d.rating.count} ${d.rating.count === 1 ? 'rating' : 'ratings'}` : ''),
     d.reports?.length ? h('ul', { class: 'reports' }, d.reports.map((r) => h('li', null, r.reason, r.note ? h('small', null, `“${r.note}”`) : null, h('small', null, ago(r.createdAt))))) : null,
   );
   const actions = h('div', { class: 'review-actions' }, actionSets[state.view]);

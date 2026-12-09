@@ -1,11 +1,8 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import sharp from 'sharp';
-import { uploadsDir } from './config.js';
+import { storage } from './storage.js';
 
 sharp.cache(false);
-await fs.mkdir(uploadsDir, { recursive: true });
 
 const ACCEPTED = new Set(['jpeg', 'png', 'webp', 'avif', 'heif', 'gif', 'tiff']);
 const PIXEL_LIMIT = 60_000_000;
@@ -25,7 +22,9 @@ const FORMATS = ['avif', 'webp'];
 
 export class PhotoError extends Error {}
 
-const fileName = (id, variant, format) => `${id}_${variant}.${format}`;
+export const fileName = (id, variant, format) => `${id}_${variant}.${format}`;
+export const photoFiles = (id) => Object.keys(VARIANTS).flatMap((v) => FORMATS.map((f) => fileName(id, v, f)));
+const MIME = { avif: 'image/avif', webp: 'image/webp' };
 
 /**
  * Decodes the upload (rejecting anything that isn't a real image), fixes orientation,
@@ -46,36 +45,44 @@ export async function savePhoto(buffer) {
   const id = crypto.randomBytes(12).toString('hex');
   const base = sharp(buffer, { limitInputPixels: PIXEL_LIMIT, failOn: 'error', animated: false }).rotate();
 
+  let encoded;
   try {
     const jobs = [];
     for (const [variant, opts] of Object.entries(VARIANTS)) {
       const resized = base.clone().resize(opts.resize);
-      jobs.push(resized.clone().avif({ quality: opts.avif, effort: 4 }).toFile(path.join(uploadsDir, fileName(id, variant, 'avif'))));
-      jobs.push(resized.clone().webp({ quality: opts.webp }).toFile(path.join(uploadsDir, fileName(id, variant, 'webp'))));
+      jobs.push(resized.clone().avif({ quality: opts.avif, effort: 4 }).toBuffer({ resolveWithObject: true })
+        .then((out) => ({ ...out, key: fileName(id, variant, 'avif'), format: 'avif' })));
+      jobs.push(resized.clone().webp({ quality: opts.webp }).toBuffer({ resolveWithObject: true })
+        .then((out) => ({ ...out, key: fileName(id, variant, 'webp'), format: 'webp', variant })));
     }
     const placeholderJob = base.clone()
       .resize({ width: 20, height: 20, fit: 'inside' })
       .webp({ quality: 40 })
       .toBuffer();
-    const [placeholderBuf, ...outputs] = await Promise.all([placeholderJob, ...jobs]);
-    // outputs[3] is preview.webp's info: [sq.avif, sq.webp, preview.avif, preview.webp, ...]
-    const previewInfo = outputs[3];
-    return {
-      id,
-      width: previewInfo.width,
-      height: previewInfo.height,
-      placeholder: `data:image/webp;base64,${placeholderBuf.toString('base64')}`,
-    };
+    encoded = await Promise.all([placeholderJob, ...jobs]);
   } catch {
-    await deletePhoto(id);
     throw new PhotoError('That image couldn’t be processed. Try a different photo.');
   }
+
+  const [placeholderBuf, ...outputs] = encoded;
+  try {
+    await Promise.all(outputs.map((o) => storage.put(o.key, o.data, MIME[o.format])));
+  } catch (err) {
+    await deletePhoto(id).catch(() => {});
+    throw err; // storage trouble is our problem, not the person's photo: let it be a 500 and get logged
+  }
+  const preview = outputs.find((o) => o.variant === 'preview');
+  return {
+    id,
+    width: preview.info.width,
+    height: preview.info.height,
+    placeholder: `data:image/webp;base64,${placeholderBuf.toString('base64')}`,
+  };
 }
 
 export async function deletePhoto(id) {
   if (!id || !/^[a-f0-9]{24}$/.test(id)) return;
-  const files = Object.keys(VARIANTS).flatMap((v) => FORMATS.map((f) => fileName(id, v, f)));
-  await Promise.all(files.map((f) => fs.rm(path.join(uploadsDir, f), { force: true })));
+  await Promise.all(photoFiles(id).map((key) => storage.remove(key)));
 }
 
 /** Public URLs for a stored photo, grouped by size then format. */
@@ -83,7 +90,7 @@ export function photoUrls(row) {
   if (!row?.photo) return null;
   const urls = {};
   for (const variant of Object.keys(VARIANTS)) {
-    urls[variant] = Object.fromEntries(FORMATS.map((f) => [f, `/uploads/${fileName(row.photo, variant, f)}`]));
+    urls[variant] = Object.fromEntries(FORMATS.map((f) => [f, storage.url(fileName(row.photo, variant, f))]));
   }
   return { ...urls, width: row.photo_w, height: row.photo_h, placeholder: row.photo_lqip };
 }

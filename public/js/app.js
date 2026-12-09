@@ -21,6 +21,7 @@ const els = {
   searchInput: $('searchInput'),
   searchResults: $('searchResults'),
   nearMeBtn: $('nearMeBtn'),
+  topBtn: $('topBtn'),
   toast: $('toast'),
 };
 
@@ -35,12 +36,15 @@ const state = {
   pinMarker: null,
   youMarker: null,
   turnstileWidget: null,
+  myRatings: {},
+  topState: '',
 };
 
 // ---------- Chrome ----------
 mountFestoon($('festoon'));
 els.searchForm.querySelector('.search-btn').append(icon('search'));
 els.nearMeBtn.prepend(icon('locate'));
+els.topBtn.prepend(icon('trophy'));
 
 let toastTimer;
 function toast(message) {
@@ -144,10 +148,11 @@ async function loadDisplays() {
 function setMode(mode) {
   state.mode = mode;
   clearTimeout(browseTimer);
-  els.stage.classList.remove('mode-browse', 'mode-detail', 'mode-add');
+  els.stage.classList.remove('mode-browse', 'mode-detail', 'mode-add', 'mode-top');
   els.stage.classList.add(`mode-${mode}`);
   els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form');
-  if (mode === 'detail') els.panel.classList.add('is-detail');
+  if (mode === 'detail' || mode === 'top') els.panel.classList.add('is-detail');
+  els.topBtn.setAttribute('aria-pressed', String(mode === 'top'));
   els.panelHandle.setAttribute('aria-expanded', 'false');
   els.stage.classList.remove('sheet-expanded');
   els.addBtn.hidden = mode !== 'browse';
@@ -204,6 +209,7 @@ function renderBrowse() {
       h('button', { class: 'display-row', type: 'button', onclick: () => openDetail(d.id) },
         photoEl(d.photo, 'sq'),
         h('span', { class: 'row-text' }, h('strong', null, d.title), h('span', { class: 'place' }, placeText(d))),
+        d.rating?.count ? ratingBadge(d.rating) : null,
         h('span', { class: 'row-dot', style: `--c: var(--${colorFor(d.id)})`, 'aria-hidden': 'true' })),
     ))));
     if (inView.length > LIST_LIMIT) {
@@ -247,6 +253,7 @@ async function share(d) {
 function openDetail(id, { fly = true } = {}) {
   const d = state.byId.get(id);
   if (!d) return;
+  if (state.mode !== 'top' && state.mode !== 'detail') state.returnTo = null;
   setMode('detail');
   setActive(id);
   history.replaceState(null, '', `/?d=${id}`);
@@ -261,11 +268,12 @@ function openDetail(id, { fly = true } = {}) {
   }, icon('flag'), 'Report a problem');
 
   els.panelBody.replaceChildren(h('article', { class: 'detail' },
-    h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeDetail }, icon('back'), 'All displays'),
+    h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeDetail }, icon('back'), state.returnTo === 'top' ? 'Top rated' : 'All displays'),
     d.photo ? photoEl(d.photo, 'preview', { alt: d.title, zoomable: true }) : null,
     h('h2', { tabindex: '-1', class: 'detail-title' }, d.title),
     h('p', { class: 'place' }, d.street ? addressText(d) : placeText(d)),
     status.label ? h('p', { class: `live live--${status.state}` }, status.label) : null,
+    ratingBlock(d),
     h('div', { class: 'detail-actions' },
       h('a', { class: 'btn btn-primary', href: directionsUrl(d), target: '_blank', rel: 'noopener' }, icon('car'), 'Directions'),
       h('button', { class: 'btn', type: 'button', onclick: () => share(d) }, icon('share'), 'Share')),
@@ -280,6 +288,7 @@ function openDetail(id, { fly = true } = {}) {
 }
 
 function closeDetail() {
+  if (state.returnTo === 'top') return openLeaderboard();
   const id = state.activeId;
   setMode('browse');
   setActive(null);
@@ -318,6 +327,150 @@ function reportForm(d) {
   });
   return form;
 }
+
+// ---------- Ratings ----------
+const starWord = (n) => `${n} ${n === 1 ? 'star' : 'stars'}`;
+const ratingsWord = (n) => `${n.toLocaleString()} ${n === 1 ? 'rating' : 'ratings'}`;
+
+function ratingBadge(rating) {
+  return h('span', { class: 'rating-badge', title: `${rating.avg} out of 5 from ${ratingsWord(rating.count)}` },
+    icon('star'), h('span', null, rating.avg.toFixed(1)),
+    h('span', { class: 'visually-hidden' }, ` out of 5 from ${ratingsWord(rating.count)}`));
+}
+
+function ratingSummaryText(rating) {
+  return rating?.count ? `${rating.avg.toFixed(1)} from ${ratingsWord(rating.count)}` : 'No ratings yet. Be the first.';
+}
+
+/** Average plus a 1–5 star picker. Stars are real radio buttons, so arrow keys work. */
+function ratingBlock(d) {
+  const summary = h('p', { class: 'rating-summary' });
+  const note = h('p', { class: 'rating-note', 'aria-live': 'polite' });
+  const name = `stars-${d.id}`;
+  const labels = [1, 2, 3, 4, 5].map((n) => h('label', { class: 'star', 'data-n': n },
+    h('input', { type: 'radio', name, value: n }),
+    icon('star'),
+    h('span', { class: 'visually-hidden' }, starWord(n))));
+  const picker = h('fieldset', { class: 'star-picker' },
+    h('legend', null, 'Your rating'), h('div', { class: 'stars' }, labels));
+
+  function paint(value) {
+    labels.forEach((l, i) => l.classList.toggle('is-on', i < value));
+  }
+  function show() {
+    const mine = state.myRatings[d.id] || 0;
+    summary.replaceChildren(
+      d.rating?.count ? h('span', { class: 'rating-stars', 'aria-hidden': 'true' },
+        [1, 2, 3, 4, 5].map((n) => h('span', { class: `mini-star${d.rating.avg >= n - 0.25 ? ' is-on' : ''}` }, icon('star')))) : null,
+      ratingSummaryText(d.rating));
+    labels.forEach((l, i) => { l.querySelector('input').checked = i + 1 === mine; });
+    paint(mine);
+  }
+
+  const starsRow = picker.querySelector('.stars');
+  labels.forEach((l, i) => l.addEventListener('pointerenter', () => paint(i + 1)));
+  starsRow.addEventListener('pointerleave', () => paint(state.myRatings[d.id] || 0));
+
+  picker.addEventListener('change', async (e) => {
+    const stars = Number(e.target.value);
+    const before = state.myRatings[d.id];
+    state.myRatings[d.id] = stars;
+    paint(stars);
+    note.className = 'rating-note';
+    note.textContent = 'Saving…';
+    try {
+      const res = await api(`/api/displays/${d.id}/rating`, { method: 'POST', body: { stars } });
+      d.rating = res.rating;
+      note.textContent = before ? `Changed to ${starWord(stars)}.` : `Thanks! You gave it ${starWord(stars)}.`;
+    } catch (err) {
+      if (before) state.myRatings[d.id] = before; else delete state.myRatings[d.id];
+      note.className = 'rating-note is-error';
+      note.textContent = err.message;
+    }
+    show();
+  });
+
+  show();
+  // The map's display list can be a minute old; get the current numbers for this one.
+  api(`/api/displays/${d.id}`).then((fresh) => {
+    if (!fresh?.rating || !summary.isConnected) return;
+    d.rating = fresh.rating;
+    show();
+  }).catch(() => {});
+  return h('section', { class: 'rating' }, summary, picker, note);
+}
+
+async function loadMyRatings() {
+  try {
+    state.myRatings = (await api('/api/ratings/mine')).ratings || {};
+  } catch {
+    state.myRatings = {};
+  }
+}
+
+// ---------- Leaderboard ----------
+async function openLeaderboard(stateFilter = state.topState) {
+  setMode('top');
+  setActive(null);
+  state.topState = stateFilter;
+  state.returnTo = null;
+  history.replaceState(null, '', stateFilter ? `/?top=${stateFilter}` : '/?top');
+  document.title = 'Top rated · Lights Down Under';
+
+  const filter = h('select', { class: 'input top-filter', 'aria-label': 'Show displays in' },
+    h('option', { value: '' }, 'All of Australia'),
+    (state.config.form?.states || []).map((s) => h('option', { value: s, selected: s === stateFilter }, s)));
+  filter.addEventListener('change', () => openLeaderboard(filter.value));
+  const listSlot = h('div', { class: 'top-list', 'aria-busy': 'true' }, h('p', { class: 'panel-sub' }, 'Loading…'));
+  const heading = h('h2', { class: 'panel-title', tabindex: '-1' }, 'Top rated this Christmas');
+
+  els.panelBody.replaceChildren(
+    h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeLeaderboard }, icon('back'), 'Map'),
+    heading,
+    h('p', { class: 'panel-sub' }, 'Ranked by visitors’ stars. Displays with more ratings count for more.'),
+    filter,
+    listSlot,
+  );
+  heading.focus({ preventScroll: true });
+
+  try {
+    const { entries } = await api(`/api/leaderboard${stateFilter ? `?state=${stateFilter}` : ''}`);
+    if (state.mode !== 'top' || state.topState !== stateFilter) return;
+    listSlot.removeAttribute('aria-busy');
+    if (!entries.length) {
+      listSlot.replaceChildren(h('div', { class: 'empty' },
+        h('p', null, stateFilter ? `No rated displays in ${stateFilter} yet.` : 'No displays have been rated yet.'),
+        h('p', null, 'Open a display on the map and give it some stars.')));
+      return;
+    }
+    listSlot.replaceChildren(h('ol', { class: 'display-list leaderboard' }, entries.map((e) => h('li', null,
+      h('button', {
+        class: 'display-row',
+        type: 'button',
+        onclick: () => {
+          if (!state.byId.has(e.id)) return toast('That display isn’t on the map any more');
+          state.returnTo = 'top';
+          openDetail(e.id);
+        },
+      },
+        h('span', { class: `rank${e.rank <= 3 ? ` rank-${e.rank}` : ''}` }, String(e.rank)),
+        photoEl(e.photo, 'sq'),
+        h('span', { class: 'row-text' }, h('strong', null, e.title), h('span', { class: 'place' }, placeText(e))),
+        h('span', { class: 'top-score' }, ratingBadge(e.rating), h('small', null, ratingsWord(e.rating.count))))))));
+  } catch (err) {
+    listSlot.replaceChildren(h('div', { class: 'empty' }, h('p', null, err.message)));
+  }
+}
+
+function closeLeaderboard() {
+  setMode('browse');
+  history.replaceState(null, '', '/');
+  document.title = 'Lights Down Under: Christmas light displays across Australia';
+  renderBrowse();
+  els.topBtn.focus({ preventScroll: true });
+}
+
+els.topBtn.addEventListener('click', () => (state.mode === 'top' ? closeLeaderboard() : openLeaderboard()));
 
 // ---------- Add your lights ----------
 function clearPin() {
@@ -852,7 +1005,10 @@ try {
   els.panelBody.replaceChildren(h('div', { class: 'empty' }, h('p', null, err.message)));
 }
 
-const deepLink = Number(new URLSearchParams(location.search).get('d'));
+await loadMyRatings();
+const params = new URLSearchParams(location.search);
+const deepLink = Number(params.get('d'));
+if (params.has('top')) openLeaderboard(String(params.get('top') || '').toUpperCase());
 if (deepLink) {
   if (state.byId.has(deepLink)) {
     const d = state.byId.get(deepLink);

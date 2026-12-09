@@ -252,3 +252,65 @@ test('CF-Connecting-IP is only trusted from TRUSTED_PROXIES', async () => {
   assert.equal(clientIp(req('::ffff:127.0.0.1')), '203.0.113.9');
   assert.equal(clientIp(req('192.168.1.50')), '192.168.1.50', 'spoofed header from an untrusted address is ignored');
 });
+
+async function approvedDisplay(title) {
+  const body = multipart({ ...DETAILS, relationship: 'visitor', title, lat: '-31.0905', lng: '150.9291' },
+    { name: 'a.jpg', type: 'image/jpeg', data: jpeg });
+  const { id } = (await app.inject({ method: 'POST', url: '/api/displays', ...body })).json();
+  db.prepare(`UPDATE displays SET status = 'approved' WHERE id = ?`).run(id);
+  return id;
+}
+const rate = (id, stars, { ip = '203.0.113.50', cookie } = {}) => app.inject({
+  method: 'POST', url: `/api/displays/${id}/rating`, payload: { stars },
+  headers: { origin: ORIGIN, 'cf-connecting-ip': ip, ...(cookie ? { cookie } : {}) },
+});
+const voterCookie = (res) => res.cookies.find((c) => c.name === 'ldu_voter');
+
+test('ratings: one per visitor, can be changed, capped per connection', async () => {
+  const id = await approvedDisplay('Rated house');
+  const first = await rate(id, 4);
+  assert.equal(first.statusCode, 200, first.body);
+  const cookie = voterCookie(first);
+  assert.ok(cookie?.httpOnly, 'anonymous voter cookie is httpOnly');
+  assert.deepEqual(first.json().rating, { avg: 4, count: 1 });
+
+  const changed = await rate(id, 2, { cookie: `ldu_voter=${cookie.value}` });
+  assert.deepEqual(changed.json().rating, { avg: 2, count: 1 }, 'same visitor changes their rating, not adds one');
+
+  const mine = await app.inject({ url: '/api/ratings/mine', headers: { cookie: `ldu_voter=${cookie.value}` } });
+  assert.equal(mine.json().ratings[id], 2);
+
+  // Two more visitors on the same connection are fine, a fourth isn't.
+  assert.equal((await rate(id, 5)).statusCode, 200);
+  assert.equal((await rate(id, 5)).statusCode, 200);
+  assert.equal((await rate(id, 5)).statusCode, 429);
+  assert.equal((await rate(id, 5, { ip: '203.0.113.51' })).statusCode, 200);
+
+  assert.equal((await rate(id, 6)).statusCode, 400);
+  assert.equal((await rate(id, 0, { ip: '203.0.113.52' })).statusCode, 400);
+  const listed = (await app.inject({ url: '/api/displays' })).json().displays.find((d) => d.id === id);
+  assert.deepEqual(listed.rating, { avg: 4.3, count: 4 });
+});
+
+test('ratings: pending displays and owners rating themselves are refused', async () => {
+  const body = multipart({ ...DETAILS, title: 'Mine', lat: '-31.0905', lng: '150.9291' }, { name: 'a.jpg', type: 'image/jpeg', data: jpeg });
+  body.headers['cf-connecting-ip'] = '203.0.113.77';
+  const { id } = (await app.inject({ method: 'POST', url: '/api/displays', ...body })).json();
+  assert.equal((await rate(id, 5, { ip: '203.0.113.77' })).statusCode, 404, 'pending');
+  db.prepare(`UPDATE displays SET status = 'approved' WHERE id = ?`).run(id);
+  assert.equal((await rate(id, 5, { ip: '203.0.113.77' })).statusCode, 403, 'owner rating own display');
+  assert.equal((await rate(id, 5, { ip: '203.0.113.78' })).statusCode, 200);
+});
+
+test('leaderboard weights by number of ratings and filters by state', async () => {
+  const lucky = await approvedDisplay('One lucky vote');
+  const solid = await approvedDisplay('Crowd favourite');
+  await rate(lucky, 5, { ip: '198.18.0.1' });
+  for (let i = 0; i < 12; i++) await rate(solid, i % 4 ? 5 : 4, { ip: `198.18.1.${i}` });
+  const board = (await app.inject({ url: '/api/leaderboard' })).json();
+  const order = board.entries.map((e) => e.id);
+  assert.ok(order.indexOf(solid) < order.indexOf(lucky), `many good ratings beat one perfect one: ${JSON.stringify(board.entries.map((e) => [e.id, e.title, e.rating]))} solid=${solid} lucky=${lucky}`);
+  assert.equal(board.entries[0].rank, 1);
+  assert.equal((await app.inject({ url: '/api/leaderboard?state=WA' })).json().entries.length, 0);
+  assert.equal((await app.inject({ url: '/api/leaderboard?state=XX' })).statusCode, 400);
+});

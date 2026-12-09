@@ -10,6 +10,7 @@ import { purgeExpiredSessions } from './auth.js';
 import publicRoutes from './routes/public.js';
 import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
+import ratingRoutes from './routes/ratings.js';
 
 function tileOrigin(url) {
   // https://tiles.stadiamaps.com/tiles/... -> https://tiles.stadiamaps.com ; {s}.host -> *.host
@@ -21,7 +22,7 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' https://challenges.cloudflare.com",
   "frame-src https://challenges.cloudflare.com",
-  `img-src 'self' data: blob: ${tileOrigin(config.tiles.url)}`,
+  `img-src 'self' data: blob: ${tileOrigin(config.tiles.url)}${config.r2.mediaUrl ? ` ${new URL(config.r2.mediaUrl).origin}` : ''}`,
   // Leaflet positions tiles and markers with inline style attributes.
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
@@ -92,6 +93,7 @@ export async function buildApp(opts = {}) {
   await app.register(publicRoutes);
   await app.register(authRoutes);
   await app.register(adminRoutes);
+  await app.register(ratingRoutes);
 
   // ---- Static files ----
   await app.register(fastifyStatic, {

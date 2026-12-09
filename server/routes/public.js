@@ -5,6 +5,7 @@ import { savePhoto, deletePhoto, photoUrls, PhotoError } from '../images.js';
 import { searchPlaces, reverseGeocode, GeoBusyError } from '../geo.js';
 import { verifyTurnstile } from '../turnstile.js';
 import { clientIp } from '../util.js';
+import { ratingSummaries, ratingSummary, NO_RATING } from './ratings.js';
 import {
   RELATIONSHIPS, DISPLAY_TYPES, FEATURES, STATES, cleanText, parseDetails, detailsFromRow, FieldError,
 } from '../fields.js';
@@ -47,14 +48,15 @@ export default async function publicRoutes(app) {
       SELECT * FROM displays WHERE status = 'approved' AND season = ? ORDER BY created_at DESC
     `).all(currentSeason());
     reply.header('Cache-Control', 'public, max-age=30');
-    return { season: currentSeason(), displays: rows.map(publicDisplay) };
+    const ratings = ratingSummaries();
+    return { season: currentSeason(), displays: rows.map((r) => ({ ...publicDisplay(r), rating: ratings.get(r.id) || NO_RATING })) };
   });
 
   app.get('/api/displays/:id', async (request, reply) => {
     const row = db.prepare(`SELECT * FROM displays WHERE id = ? AND status = 'approved' AND season = ?`)
       .get(Number(request.params.id), currentSeason());
     if (!row) return reply.code(404).send({ error: 'That display isn’t on the map.' });
-    return publicDisplay(row);
+    return { ...publicDisplay(row), rating: ratingSummary(row.id) };
   });
 
   app.get('/api/geocode', {
