@@ -128,8 +128,11 @@ function layout({ title, description, canonical, body, ogImage }) {
   <header class="page-top">
     <div class="brand">
       <a class="wordmark" href="/">Lights Down Under</a>
-      <a class="maker" href="https://forcequit.xyz" rel="noopener">by <span>ForceQuit</span></a>
+      <span class="maker"><span class="maker-dash">- </span>Forcequit</span>
     </div>
+    <a class="btn near-me discord-btn" href="https://discord.forcequit.xyz" target="_blank" rel="noopener" aria-label="Join the Discord">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h.01M15 10.5h.01"/></svg><span class="near-me-label">Discord</span>
+    </a>
     <a class="btn btn-primary" href="/">Open the map</a>
     <div class="festoon" id="festoon" aria-hidden="true"></div>
   </header>
@@ -261,9 +264,13 @@ function statePage(state) {
 
 // ---------------------------------------------------------------------------
 
+// Pages are cheap to render and must match the CSS/JS they load, so browsers fetch them fresh
+// each visit rather than pairing a cached page with updated styles (or the other way round).
+const HTML_CACHE = 'no-cache';
+
 export default async function pageRoutes(app) {
   const sendIndex = async (request, reply) => reply.type('text/html; charset=utf-8')
-    .header('Cache-Control', 'public, max-age=300')
+    .header('Cache-Control', HTML_CACHE)
     .send(await renderIndex(request));
   app.get('/', sendIndex);
   app.get('/index.html', sendIndex);
@@ -278,7 +285,7 @@ export default async function pageRoutes(app) {
   });
 
   app.get(`/${STATE_PARAM}`, async (request, reply) => reply.type('text/html; charset=utf-8')
-    .header('Cache-Control', 'public, max-age=300')
+    .header('Cache-Control', HTML_CACHE)
     .send(statePage(request.params.state.toUpperCase())));
 
   app.get(`/${STATE_PARAM}/:suburb`, async (request, reply) => {
@@ -287,7 +294,7 @@ export default async function pageRoutes(app) {
     const suburb = suburbForSlug(state, slug);
     if (!suburb) return reply.callNotFound();
     if (slug !== request.params.suburb) return reply.redirect(areaPath(state, suburb), 301);
-    return reply.type('text/html; charset=utf-8').header('Cache-Control', 'public, max-age=300').send(suburbPage(state, suburb));
+    return reply.type('text/html; charset=utf-8').header('Cache-Control', HTML_CACHE).send(suburbPage(state, suburb));
   });
 
   app.get('/sitemap.xml', async (request, reply) => {

@@ -541,3 +541,10 @@ body { overflow: hidden; }
 .top-filters .top-filter { margin: 0; }
 .suburb-top { margin: -4px 0 10px -10px; color: var(--amber); padding-inline: 10px; }
 .suburb-top svg { width: 18px; height: 18px; }
+@media (min-width: 560px) and (max-width: 859.98px) { .topbar .maker { font-size: 1.4rem; } }
+/* Phones: Discord sits beside the search box on the second header row. */
+@media (max-width: 859.98px) {
+  .topbar .search { flex: 1 1 calc(100% - 64px); }
+  .topbar .discord-btn { order: 4; padding: 0 12px; }
+  .topbar .discord-btn .near-me-label { display: none; }
+}

@@ -158,15 +158,33 @@ textarea.input { min-height: 96px; resize: vertical; }
   .festoon .glass, .festoon .glow { transition: none !important; }
 }
 
-/* "by ForceQuit": the maker's mark beside the Lights Down Under wordmark, on every page.
-   Side by side on wide screens; tucked under the name on phones, where the header row is full. */
-.brand { display: flex; align-items: baseline; gap: 8px; margin-right: auto; min-width: 0; }
+/* "Lights Down Under - Forcequit": the brand line, in the wordmark's type but quieter.
+   On phones the header row is full, so "Forcequit" sits small under the name instead. */
+.brand { display: flex; align-items: baseline; gap: 0.3em; margin-right: auto; min-width: 0; }
 .admin-top .brand { margin-right: 0; }
 .brand .wordmark { margin: 0; }
-.maker { color: var(--ink-3); font-size: 0.8125rem; white-space: nowrap; text-decoration: none; }
-.maker span { color: var(--ink-2); font-weight: 700; letter-spacing: 0.01em; }
-.maker:hover span, .maker:focus-visible span { color: var(--amber); }
+.maker {
+  color: var(--ink-3);
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.admin-top .maker { font-size: 1.5rem; }
 @media (max-width: 559.98px) {
-  .brand { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .maker { font-size: 0.75rem; line-height: 1.2; }
+  .brand { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .maker { font-size: 0.8125rem; font-stretch: 100%; font-weight: 700; letter-spacing: 0.01em; }
+  .admin-top .maker { font-size: 0.8125rem; }
+  .maker-dash { display: none; }
+}
+
+/* Discord button in the headers */
+.discord-btn { gap: 8px; text-decoration: none; color: var(--ink); }
+.discord-btn svg { width: 18px; height: 18px; flex: none; }
+.discord-btn:hover { color: var(--ink); border-color: #8f9bff; }
+@media (max-width: 419.98px) {
+  .discord-btn { padding: 0 10px; }
+  .discord-btn .near-me-label { display: none; }
 }

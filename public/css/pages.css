@@ -119,3 +119,4 @@ body.page { min-height: 100%; display: flex; flex-direction: column; }
   padding: 12px 18px; border-radius: 14px; background: var(--ink); color: var(--night); font-weight: 600;
   box-shadow: var(--shadow);
 }
+@media (min-width: 560px) and (max-width: 640px) { .page-top .maker { font-size: 1.35rem; } }

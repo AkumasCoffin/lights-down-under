@@ -442,3 +442,10 @@ test('site files are revalidated so updates show up straight away', async () => 
   const again = await app.inject({ url: '/js/app.js', headers: { 'if-none-match': res.headers.etag } });
   assert.equal(again.statusCode, 304);
 });
+
+test('pages are fetched fresh each visit', async () => {
+  for (const url of ['/', '/nsw']) {
+    const res = await app.inject({ url });
+    assert.equal(res.headers['cache-control'], 'no-cache', url);
+  }
+});
