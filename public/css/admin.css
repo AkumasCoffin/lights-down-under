@@ -125,3 +125,15 @@ body { min-height: 100vh; }
 .user-list .who span { color: var(--ink-3); font-size: 0.875rem; }
 .inline-fields { display: grid; gap: 12px; }
 select.input { appearance: auto; }
+
+/* Submitted details on review cards (shared markup with the public map) */
+.review-details .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.review-details .tag { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); font-size: 0.8125rem; }
+.review-details .tag-type { border-color: rgba(255, 181, 71, 0.55); color: var(--ink); }
+.review .detail-block { margin-top: 8px; }
+.review .detail-block h3 { font-size: 0.9375rem; margin-bottom: 4px; }
+.review .feature-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.review .feature-list li { padding: 2px 9px; border-radius: 999px; background: rgba(255, 244, 221, 0.08); font-size: 0.875rem; }
+.review .extras { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 0.9375rem; }
+.review .extras dt { color: var(--ink-3); }
+.review .extras dd { margin: 0; }

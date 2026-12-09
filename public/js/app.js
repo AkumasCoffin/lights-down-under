@@ -1,6 +1,7 @@
 import { h, api, icon } from './dom.js';
 import { mountFestoon, bulbMarkup, colorFor } from './lights.js';
 import { photoEl } from './photo.js';
+import { detailSections, liveStatus, addressText } from './details.js';
 
 const AU_BOUNDS = [[-43.7, 113.2], [-10.6, 153.7]];
 const LIST_LIMIT = 50;
@@ -145,7 +146,7 @@ function setMode(mode) {
   clearTimeout(browseTimer);
   els.stage.classList.remove('mode-browse', 'mode-detail', 'mode-add');
   els.stage.classList.add(`mode-${mode}`);
-  els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail');
+  els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form');
   if (mode === 'detail') els.panel.classList.add('is-detail');
   els.panelHandle.setAttribute('aria-expanded', 'false');
   els.stage.classList.remove('sheet-expanded');
@@ -251,6 +252,7 @@ function openDetail(id, { fly = true } = {}) {
   history.replaceState(null, '', `/?d=${id}`);
   document.title = `${d.title} · Lights Down Under`;
 
+  const status = liveStatus(d);
   const reportSlot = h('div');
   const reportBtn = h('button', {
     class: 'btn btn-ghost report-link',
@@ -262,11 +264,13 @@ function openDetail(id, { fly = true } = {}) {
     h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeDetail }, icon('back'), 'All displays'),
     d.photo ? photoEl(d.photo, 'preview', { alt: d.title, zoomable: true }) : null,
     h('h2', { tabindex: '-1', class: 'detail-title' }, d.title),
-    h('p', { class: 'place' }, placeText(d)),
-    d.description ? h('p', { class: 'desc' }, d.description) : null,
+    h('p', { class: 'place' }, d.street ? addressText(d) : placeText(d)),
+    status.label ? h('p', { class: `live live--${status.state}` }, status.label) : null,
     h('div', { class: 'detail-actions' },
       h('a', { class: 'btn btn-primary', href: directionsUrl(d), target: '_blank', rel: 'noopener' }, icon('car'), 'Directions'),
       h('button', { class: 'btn', type: 'button', onclick: () => share(d) }, icon('share'), 'Share')),
+    detailSections(d, state.config.form),
+    d.description ? h('section', { class: 'detail-block' }, h('h3', null, 'More info'), h('p', { class: 'desc' }, d.description)) : null,
     reportBtn,
     reportSlot,
   ));
@@ -358,47 +362,150 @@ async function shrinkForUpload(file) {
   }
 }
 
+const STEPS = [
+  { id: 'about', title: 'About the display' },
+  { id: 'where', title: 'Where is it?' },
+  { id: 'display', title: 'What’s it like?' },
+  { id: 'when', title: 'When can people visit?' },
+  { id: 'extras', title: 'A few extras' },
+];
+const STREET_WITH_NUMBER = /^\s*(?:(?:unit|apt|flat|shop|lot)\s*\d+[a-z]?\s*[,/]?\s*)?\d+[a-z]?(?:\s*[/-]\s*\d+[a-z]?)?\s+[a-z]/i;
+const LOT_ONLY = /^\s*lot\s*\d+[a-z]?\s+[a-z]/i;
+
+function choice(name, value, label, hint) {
+  return h('label', { class: 'choice' },
+    h('input', { type: 'radio', name, value }),
+    h('span', { class: 'choice-text' }, h('strong', null, label), hint ? h('small', null, hint) : null));
+}
+
+function field(label, control, { hint, optional } = {}) {
+  return h('label', { class: 'field' },
+    h('span', null, label, optional ? h('em', { class: 'optional' }, ' optional') : null),
+    hint ? h('small', null, hint) : null,
+    control);
+}
+
+const input = (name, props = {}) => h('input', { class: 'input', name, autocomplete: 'off', ...props });
+
 function openAdd() {
   setMode('add');
   history.replaceState(null, '', '/');
   setActive(null);
+  els.panel.classList.add('is-form');
 
-  const locStatus = h('p', { class: 'loc-status' });
-  const setPinBtn = h('button', { class: 'btn btn-primary', type: 'button' }, icon('pin'), 'Set pin here');
-  const myLocBtn = h('button', { class: 'btn', type: 'button' }, icon('locate'), 'Use my location');
-  const movePinBtn = h('button', { class: 'btn', type: 'button', hidden: true }, 'Move pin');
-  const locRow = h('div', { class: 'row' }, setPinBtn, myLocBtn, movePinBtn);
+  const cfg = state.config.form || { relationships: {}, displayTypes: {}, features: {}, states: [] };
+  let step = 0;
+  let locating = false;
 
-  const title = h('input', { class: 'input', name: 'title', maxlength: 80, required: true, autocomplete: 'off', placeholder: 'e.g. Reindeer paddock on Oak Street' });
+  // ----- Step 1: about
+  const title = input('title', { maxlength: 80, placeholder: 'e.g. The Reindeer Paddock' });
+  const relationship = h('div', { class: 'choices', role: 'radiogroup' },
+    Object.entries(cfg.relationships).map(([v, r]) => choice('relationship', v, r.label, r.hint)));
+
+  // ----- Step 2: where
+  const street = input('street', { maxlength: 120, placeholder: 'e.g. 12 Smith Street', autocomplete: 'address-line1' });
+  const suburb = input('suburb', { maxlength: 60, autocomplete: 'address-level2' });
+  const stateSel = h('select', { class: 'input', name: 'state', autocomplete: 'address-level1' },
+    h('option', { value: '' }, 'Choose…'), cfg.states.map((s) => h('option', { value: s }, s)));
+  const postcode = input('postcode', { maxlength: 4, inputmode: 'numeric', autocomplete: 'postal-code' });
+  const findBtn = h('button', { class: 'btn btn-primary', type: 'button' }, icon('search'), 'Find on map');
+  const locStatus = h('p', { class: 'loc-status' }, 'Enter the address, then find it on the map.');
+  const setPinBtn = h('button', { class: 'btn btn-primary', type: 'button', hidden: true }, icon('pin'), 'Set pin here');
+  const myLocBtn = h('button', { class: 'btn', type: 'button', hidden: true }, icon('locate'), 'Use my location');
+  const placeBtn = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Place the pin myself');
+  const addressFields = h('div', { class: 'address-fields' },
+    field('Street address', street, { hint: 'Include the house number' }),
+    h('div', { class: 'field-row' },
+      field('Suburb or town', suburb),
+      field('State', stateSel)),
+    field('Postcode', postcode, { optional: true }),
+    findBtn);
+
+  // ----- Step 3: the display
+  const displayType = h('div', { class: 'choices', role: 'radiogroup' },
+    Object.entries(cfg.displayTypes).map(([v, t]) => choice('displayType', v, t.label, t.hint)));
+  const features = h('div', { class: 'chips' },
+    Object.entries(cfg.features).map(([v, label]) =>
+      h('label', { class: 'chip' }, h('input', { type: 'checkbox', name: 'features', value: v }), h('span', null, label))));
+  const radioFreq = input('radioFreq', { maxlength: 12, inputmode: 'decimal', placeholder: 'e.g. 88.1' });
+  const radioField = field('Radio frequency (FM)', radioFreq, { hint: 'If the music plays on a radio transmitter, so visitors can tune in from the car', optional: true });
+  const photoInput = h('input', { type: 'file', name: 'photo', accept: 'image/jpeg,image/png,image/webp,image/*' });
+  const drop = h('label', { class: 'file-drop' },
+    h('span', null, 'Choose a photo of the lights', h('br'), h('small', null, `JPEG or PNG, up to ${state.config.maxUploadMb} MB`)),
+    photoInput);
+
+  // ----- Step 4: when
+  const startDate = input('startDate', { type: 'date' });
+  const endDate = input('endDate', { type: 'date' });
+  const lightsOn = input('lightsOn', { type: 'time' });
+  const lightsOff = input('lightsOff', { type: 'time' });
+
+  // ----- Step 5: extras
+  const theme = input('theme', { maxlength: 60, placeholder: 'e.g. Frozen, classic, Aussie bush Christmas' });
+  const favourite = input('favouriteDetail', { maxlength: 200 });
+  const accessibility = input('accessibility', { maxlength: 120, placeholder: 'e.g. flat footpath, pram friendly' });
+  const parking = input('parking', { maxlength: 120, placeholder: 'e.g. street parking, busy after 8pm' });
+  const yearsRunning = input('yearsRunning', { type: 'number', min: 1, max: 99, inputmode: 'numeric' });
+  const setupTime = input('setupTime', { maxlength: 60, placeholder: 'e.g. three weekends' });
+  const ownerExtras = h('div', { class: 'field-row' },
+    field('Years running', yearsRunning, { optional: true }),
+    field('Setup time', setupTime, { optional: true }));
   const desc = h('textarea', { class: 'input', name: 'description', maxlength: 600, rows: 4 });
-  const photoInput = h('input', { type: 'file', name: 'photo', accept: 'image/jpeg,image/png,image/webp,image/*', required: true });
-  const dropLabel = h('span', null, 'Choose a photo of your lights');
-  const dropHint = h('small', null, `JPEG or PNG, up to ${state.config.maxUploadMb} MB`);
-  const drop = h('label', { class: 'file-drop' }, h('span', null, dropLabel, h('br'), dropHint), photoInput);
   const turnstileSlot = h('div', { class: 'turnstile' });
+
+  const sections = {
+    about: h('section', { class: 'step' },
+      field('Display name', title),
+      h('fieldset', { class: 'fieldset' }, h('legend', null, 'Whose display is this?'), relationship)),
+    where: h('section', { class: 'step' },
+      addressFields,
+      h('div', { class: 'loc-box' }, locStatus, h('div', { class: 'row' }, setPinBtn, myLocBtn, placeBtn))),
+    display: h('section', { class: 'step' },
+      h('fieldset', { class: 'fieldset' }, h('legend', null, 'Which best describes the display?'), displayType),
+      h('fieldset', { class: 'fieldset' }, h('legend', null, 'What will visitors find?', h('em', { class: 'optional' }, ' choose any')), features),
+      radioField,
+      h('div', { class: 'field' }, h('span', null, 'Photo'), drop)),
+    when: h('section', { class: 'step' },
+      h('p', { class: 'step-note' }, 'Leave anything you’re not sure about blank.'),
+      h('div', { class: 'field-row' }, field('First night', startDate), field('Last night', endDate)),
+      h('div', { class: 'field-row' }, field('Lights on', lightsOn), field('Lights off', lightsOff))),
+    extras: h('section', { class: 'step' },
+      h('p', { class: 'step-note' }, 'All optional, but they help people plan a visit.'),
+      field('Theme', theme, { optional: true }),
+      field('Favourite detail', favourite, { optional: true, hint: 'The thing people shouldn’t miss' }),
+      field('Accessibility', accessibility, { optional: true }),
+      field('Parking', parking, { optional: true }),
+      ownerExtras,
+      field('Anything else visitors should know?', desc, { optional: true }),
+      turnstileSlot),
+  };
+
+  const progress = h('ol', { class: 'steps', 'aria-label': 'Progress' },
+    STEPS.map((s, i) => h('li', { style: `--c: var(--${['red', 'amber', 'green', 'blue', 'pink'][i]})` }, h('span', { class: 'visually-hidden' }, s.title))));
+  const stepLabel = h('p', { class: 'step-count' });
+  const heading = h('h2', { class: 'panel-title', tabindex: '-1' });
   const notice = h('p', { class: 'notice', 'aria-live': 'polite' });
-  const submitBtn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Submit for review');
+  const backBtn = h('button', { class: 'btn', type: 'button' }, 'Back');
+  const nextBtn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Next');
   const cancelBtn = h('button', { class: 'btn btn-ghost', type: 'button', onclick: cancelAdd }, 'Cancel');
 
-  const details = h('div', { class: 'add-form', hidden: true },
-    h('label', { class: 'field' }, h('span', null, 'Name of your display'), title),
-    h('label', { class: 'field' }, h('span', null, 'Details'), h('small', null, 'Optional. When the lights are on, music, charity collections, parking tips.'), desc),
-    h('div', { class: 'field' }, h('span', null, 'Photo'), drop),
-    turnstileSlot,
-    notice,
-  );
-
   const form = h('form', { class: 'add-form', novalidate: true },
-    h('div', { class: 'loc-box' }, locStatus, locRow),
-    details,
-    h('div', { class: 'form-actions' }, submitBtn, cancelBtn),
-  );
+    Object.values(sections), notice,
+    h('div', { class: 'form-actions' }, backBtn, nextBtn, cancelBtn));
 
-  els.panelBody.replaceChildren(
-    h('h2', { class: 'panel-title' }, 'Add your lights'),
-    h('p', { class: 'panel-sub' }, 'A moderator checks each display before it appears on the map.'),
-    form,
-  );
+  els.panelBody.replaceChildren(h('div', { class: 'wizard' }, progress, stepLabel, heading, form));
+
+  // ----- Behaviour
+  const value = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || '';
+  const isOwner = () => value('relationship') === 'owner';
+  const wantsRadio = () => value('displayType') === 'light_show' || form.querySelector('input[name="features"][value="music"]')?.checked;
+
+  function refreshConditional() {
+    radioField.hidden = !wantsRadio();
+    ownerExtras.hidden = !isOwner();
+    title.placeholder = isOwner() ? 'e.g. The Reindeer Paddock' : 'e.g. Reindeer house on Smith St';
+  }
+  form.addEventListener('change', refreshConditional);
 
   let previewUrl;
   photoInput.addEventListener('change', () => {
@@ -407,108 +514,217 @@ function openAdd() {
     if (!file) return;
     previewUrl = URL.createObjectURL(file);
     drop.replaceChildren(
-      h('span', null, h('img', { src: previewUrl, alt: 'Your photo' }), h('span', { class: 'change' }, 'Choose a different photo')),
-      photoInput,
-    );
+      h('span', null, h('img', { src: previewUrl, alt: 'Chosen photo' }), h('span', { class: 'change' }, 'Choose a different photo')),
+      photoInput);
   });
 
-  function startLocating() {
-    clearPin();
-    els.crosshair.hidden = false;
-    positionCrosshair();
-    details.hidden = true;
-    submitBtn.hidden = true;
-    setPinBtn.hidden = false;
-    myLocBtn.hidden = false;
-    movePinBtn.hidden = true;
-    locStatus.className = 'loc-status';
-    locStatus.textContent = 'Move the map until the pin sits on your house.';
-    if (!DESKTOP.matches) els.panel.classList.add('is-compact');
-    if (map.getZoom() < 15) toast('Zoom in close so the pin lands on the right house');
+  function setNotice(msg, focusEl) {
+    notice.textContent = msg || '';
+    notice.className = msg ? 'notice is-error' : 'notice';
+    if (focusEl) focusEl.focus();
   }
 
-  function setPin(latlng) {
+  // Location helpers
+  function setLocating(on) {
+    locating = on;
+    sections.where.classList.toggle('is-locating', on);
+    els.crosshair.hidden = !on;
+    setPinBtn.hidden = !on;
+    myLocBtn.hidden = !on;
+    placeBtn.hidden = on;
+    els.panel.classList.toggle('is-compact', on && !DESKTOP.matches);
+    if (on) {
+      clearPin();
+      positionCrosshair();
+      locStatus.className = 'loc-status';
+      locStatus.textContent = 'Move the map until the pin sits on the house.';
+    }
+  }
+
+  function setPin(latlng, message) {
+    setLocating(false);
     clearPin();
     state.pin = latlng;
-    state.pinMarker = L.marker(latlng, { icon: markerIcon('amber'), draggable: true, keyboard: true, title: 'Your display (drag to adjust)' }).addTo(map);
-    state.pinMarker.on('dragend', () => { state.pin = state.pinMarker.getLatLng(); });
-    els.crosshair.hidden = true;
-    els.panel.classList.remove('is-compact');
-    details.hidden = false;
-    submitBtn.hidden = false;
-    setPinBtn.hidden = true;
-    myLocBtn.hidden = true;
-    movePinBtn.hidden = false;
+    state.pinMarker = L.marker(latlng, { icon: markerIcon('amber'), draggable: true, keyboard: true, title: 'Display location (drag to adjust)' }).addTo(map);
+    state.pinMarker.on('dragend', () => {
+      state.pin = state.pinMarker.getLatLng();
+      locStatus.textContent = 'Pin moved. Thanks!';
+    });
     locStatus.className = 'loc-status is-set';
-    locStatus.textContent = 'Pin set. Drag it if it’s not quite right.';
-    title.focus({ preventScroll: true });
-
-    if (state.config.turnstileSiteKey && state.turnstileWidget == null) {
-      loadTurnstile().then((ts) => {
-        if (!turnstileSlot.isConnected) return;
-        state.turnstileWidget = ts.render(turnstileSlot, { sitekey: state.config.turnstileSiteKey, theme: 'dark', size: 'flexible' });
-      }).catch((err) => { notice.textContent = err.message; notice.className = 'notice is-error'; });
-    }
+    locStatus.textContent = message;
+    placeBtn.textContent = 'Place the pin myself instead';
   }
 
-  setPinBtn.addEventListener('click', () => {
-    if (map.getZoom() < 14) {
-      toast('Zoom in closer first so the pin lands on your house');
-      return;
+  async function findOnMap() {
+    const s = street.value.trim();
+    if (!s || !suburb.value.trim()) return setNotice('Enter the street address and suburb first.', s ? suburb : street);
+    setNotice('');
+    findBtn.disabled = true;
+    locStatus.className = 'loc-status';
+    locStatus.textContent = 'Looking up the address…';
+    const area = [suburb.value.trim(), stateSel.value, postcode.value.trim()].filter(Boolean).join(' ');
+    try {
+      let { results } = await api(`/api/geocode?q=${encodeURIComponent(`${s}, ${area}`)}`);
+      const best = results.find((r) => r.exact) || results[0];
+      if (best) {
+        if (!postcode.value && best.postcode) postcode.value = best.postcode;
+        if (!stateSel.value && best.state) stateSel.value = best.state;
+        focusOn([best.lat, best.lng], best.exact ? 19 : 17);
+        setPin(L.latLng(best.lat, best.lng), best.exact
+          ? 'Found it. Drag the pin if it’s not on the right house.'
+          : 'We found the street but not the house number. Drag the pin onto the house.');
+        return;
+      }
+      // Couldn't find the street: centre on the suburb and let them place the pin.
+      ({ results } = await api(`/api/geocode?q=${encodeURIComponent(area)}`));
+      if (results[0]) focusOn([results[0].lat, results[0].lng], 16);
+      setLocating(true);
+      locStatus.textContent = 'We couldn’t find that address on the map. Move the map until the pin sits on the house.';
+    } catch (err) {
+      locStatus.textContent = err.message;
+    } finally {
+      findBtn.disabled = false;
     }
-    setPin(map.containerPointToLatLng(visibleCenter()));
+  }
+  findBtn.addEventListener('click', findOnMap);
+  placeBtn.addEventListener('click', () => {
+    const at = state.pin;
+    setLocating(true);
+    if (at) focusOn(at, Math.max(map.getZoom(), 17));
+    else if (map.getZoom() < 15) toast('Zoom in close so the pin lands on the right house');
+  });
+  setPinBtn.addEventListener('click', () => {
+    if (map.getZoom() < 15) return toast('Zoom in closer first so the pin lands on the house');
+    setPin(map.containerPointToLatLng(visibleCenter()), 'Pin set. Drag it if it’s not quite right.');
   });
   myLocBtn.addEventListener('click', () => locateMe(18));
-  movePinBtn.addEventListener('click', () => {
-    const at = state.pin;
-    startLocating();
-    if (at) focusOn(at, Math.max(map.getZoom(), 17));
-  });
+
+  // Step validation (the server checks everything again)
+  function validate(id) {
+    if (id === 'about') {
+      if (title.value.trim().length < 3) return ['Give the display a name of at least 3 characters.', title];
+      if (!value('relationship')) return ['Tell us whether this is your display or one you visited.', relationship.querySelector('input')];
+    }
+    if (id === 'where') {
+      const s = street.value.trim();
+      if (!STREET_WITH_NUMBER.test(s) && !LOT_ONLY.test(s)) return ['Include the street number, like 12 Smith Street.', street];
+      if (suburb.value.trim().length < 2) return ['Enter the suburb or town.', suburb];
+      if (!stateSel.value) return ['Choose the state or territory.', stateSel];
+      if (postcode.value.trim() && !/^\d{4}$/.test(postcode.value.trim())) return ['Postcodes have 4 digits.', postcode];
+      if (!state.pin) return ['Put the pin on the map: use Find on map, or place it yourself.', findBtn];
+    }
+    if (id === 'display') {
+      if (!value('displayType')) return ['Choose which best describes the display.', displayType.querySelector('input')];
+      const f = radioFreq.value.trim().replace(/\s*(fm|mhz)$/i, '');
+      if (!radioField.hidden && f && !(Number(f) >= 87.5 && Number(f) <= 108)) return ['Enter an FM frequency between 87.5 and 108, like 88.1.', radioFreq];
+      if (!photoInput.files[0]) return ['Add a photo of the lights.', photoInput];
+    }
+    if (id === 'when') {
+      if (startDate.value && endDate.value && endDate.value < startDate.value) return ['The last night is before the first night.', endDate];
+    }
+    if (id === 'extras' && isOwner() && yearsRunning.value) {
+      const n = Number(yearsRunning.value);
+      if (!Number.isInteger(n) || n < 1 || n > 99) return ['Years running should be a whole number, like 5.', yearsRunning];
+    }
+    return null;
+  }
+
+  function showStep(i, { focus = true } = {}) {
+    step = i;
+    const { id, title: stepTitle } = STEPS[i];
+    for (const [key, el] of Object.entries(sections)) el.hidden = key !== id;
+    [...progress.children].forEach((li, n) => {
+      li.classList.toggle('is-done', n < i);
+      li.classList.toggle('is-current', n === i);
+      if (n === i) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+    stepLabel.textContent = `Step ${i + 1} of ${STEPS.length}`;
+    heading.textContent = stepTitle;
+    backBtn.hidden = i === 0;
+    nextBtn.textContent = i === STEPS.length - 1 ? 'Submit for review' : 'Next';
+    setNotice('');
+    if (id !== 'where' && locating) setLocating(false);
+    if (id === 'where' && state.pin) focusOn(state.pin, Math.max(map.getZoom(), 17));
+    if (id === 'extras') mountTurnstile();
+    refreshConditional();
+    els.panelBody.scrollTop = 0;
+    if (focus) heading.focus({ preventScroll: true });
+  }
+
+  function mountTurnstile() {
+    if (!state.config.turnstileSiteKey || state.turnstileWidget != null) return;
+    loadTurnstile().then((ts) => {
+      if (!turnstileSlot.isConnected) return;
+      state.turnstileWidget = ts.render(turnstileSlot, { sitekey: state.config.turnstileSiteKey, theme: 'dark', size: 'flexible' });
+    }).catch((err) => setNotice(err.message));
+  }
+
+  backBtn.addEventListener('click', () => showStep(step - 1));
+
+  const FIELD_STEP = {
+    title: 'about', relationship: 'about',
+    street: 'where', suburb: 'where', state: 'where', postcode: 'where', location: 'where',
+    displayType: 'display', features: 'display', radioFreq: 'display', photo: 'display',
+    startDate: 'when', endDate: 'when', lightsOn: 'when', lightsOff: 'when',
+  };
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    notice.className = 'notice';
-    notice.textContent = '';
-    const fail = (msg, focusEl) => {
-      notice.textContent = msg;
-      notice.className = 'notice is-error';
-      focusEl?.focus();
-    };
-    if (!state.pin) return fail('Set the pin on your house first.');
-    if (title.value.trim().length < 3) return fail('Give your display a name of at least 3 characters.', title);
-    const file = photoInput.files[0];
-    if (!file) return fail('Add a photo of your lights.', photoInput);
+    const problem = validate(STEPS[step].id);
+    if (problem) return setNotice(...problem);
+    if (step < STEPS.length - 1) return showStep(step + 1);
 
     let token = '';
     if (state.config.turnstileSiteKey) {
       token = window.turnstile?.getResponse(state.turnstileWidget) || '';
-      if (!token) return fail('Complete the spam check above the button, then submit again.');
+      if (!token) return setNotice('Complete the spam check above, then submit again.');
     }
 
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Uploading…';
+    nextBtn.disabled = true;
+    nextBtn.textContent = 'Uploading…';
     try {
       const fd = new FormData();
-      fd.append('title', title.value.trim());
-      fd.append('description', desc.value.trim());
-      fd.append('lat', state.pin.lat.toFixed(6));
-      fd.append('lng', state.pin.lng.toFixed(6));
-      fd.append('cf-turnstile-response', token);
-      fd.append('photo', await shrinkForUpload(file));
+      const add = (k, v) => fd.append(k, typeof v === 'string' ? v.trim() : v);
+      add('title', title.value);
+      add('relationship', value('relationship'));
+      add('street', street.value);
+      add('suburb', suburb.value);
+      add('state', stateSel.value);
+      add('postcode', postcode.value);
+      add('lat', state.pin.lat.toFixed(6));
+      add('lng', state.pin.lng.toFixed(6));
+      add('displayType', value('displayType'));
+      add('features', JSON.stringify([...form.querySelectorAll('input[name="features"]:checked')].map((c) => c.value)));
+      add('radioFreq', radioField.hidden ? '' : radioFreq.value);
+      add('startDate', startDate.value);
+      add('endDate', endDate.value);
+      add('lightsOn', lightsOn.value);
+      add('lightsOff', lightsOff.value);
+      add('theme', theme.value);
+      add('favouriteDetail', favourite.value);
+      add('accessibility', accessibility.value);
+      add('parking', parking.value);
+      add('yearsRunning', isOwner() ? yearsRunning.value : '');
+      add('setupTime', isOwner() ? setupTime.value : '');
+      add('description', desc.value);
+      add('cf-turnstile-response', token);
+      fd.append('photo', await shrinkForUpload(photoInput.files[0]));
       await api('/api/displays', { method: 'POST', form: fd });
       if (previewUrl) URL.revokeObjectURL(previewUrl);
-      showSubmitted();
+      showSubmitted(isOwner());
     } catch (err) {
-      const focusEl = { title, photo: photoInput }[err.field];
-      fail(err.message, focusEl);
-      if (err.field === 'location') movePinBtn.click();
+      const target = FIELD_STEP[err.field];
+      if (target) showStep(STEPS.findIndex((s) => s.id === target), { focus: false });
+      const el = err.field && form.querySelector(`[name="${err.field}"]`);
+      setNotice(err.message, el);
       if (state.turnstileWidget != null) window.turnstile?.reset(state.turnstileWidget);
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Submit for review';
+      nextBtn.disabled = false;
+      nextBtn.textContent = step === STEPS.length - 1 ? 'Submit for review' : 'Next';
     }
   });
 
-  startLocating();
+  showStep(0, { focus: false });
+  title.focus({ preventScroll: true });
 }
 
 function cancelAdd() {
@@ -517,12 +733,13 @@ function cancelAdd() {
   renderBrowse();
 }
 
-function showSubmitted() {
+function showSubmitted(isOwner) {
   clearPin();
   state.turnstileWidget = null;
+  els.panel.classList.remove('is-form');
   els.panelBody.replaceChildren(h('div', { class: 'success' },
-    h('h2', null, 'Thanks, your lights are in the queue'),
-    h('p', null, 'A moderator will check your display. Once it’s approved, it shows up on the map for everyone.'),
+    h('h2', null, isOwner ? 'Thanks, your lights are in the queue' : 'Thanks for sharing this display'),
+    h('p', null, 'A moderator will check it. Once it’s approved, it shows up on the map for everyone.'),
     h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { setMode('browse'); renderBrowse(); } }, 'Back to the map'),
   ));
 }

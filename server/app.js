@@ -49,7 +49,7 @@ export async function buildApp(opts = {}) {
 
   await app.register(fastifyCookie);
   await app.register(fastifyMultipart, {
-    limits: { fileSize: config.maxUploadMb * 1024 * 1024, files: 1, fields: 10, fieldSize: 4096 },
+    limits: { fileSize: config.maxUploadMb * 1024 * 1024, files: 1, fields: 40, fieldSize: 4096 },
   });
   await app.register(fastifyRateLimit, {
     global: false,

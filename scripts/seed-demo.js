@@ -29,6 +29,38 @@ const places = [
   ['Canberra Carols', 'Kambah', 'ACT', -35.3830, 149.0590],
 ];
 const palette = ['#ff5a5f', '#ffb547', '#4cd08a', '#5ab8ff', '#ff7bd5'];
+const streets = ['Peel Street', 'Marius Street', 'Bourke Street', 'Kable Avenue', 'Gum Tree Road', 'Jacaranda Crescent', 'Banksia Way', 'Wattle Street'];
+const types = ['footpath', 'walk_in', 'light_show'];
+const featureSets = [['inflatables', 'house', 'yard'], ['music', 'effects', 'animated'], ['window', 'village', 'nativity'], ['workshop', 'santa', 'photo', 'charity'], ['tunnel', 'music', 'house']];
+const themes = ['Classic Christmas', 'Aussie bush Christmas', 'Frozen', 'Candy land', null];
+
+function demoDetails(i) {
+  const type = types[i % 3];
+  const features = featureSets[i % featureSets.length];
+  const owner = i % 4 !== 0;
+  return {
+    relationship: owner ? 'owner' : 'visitor',
+    street: `${(i * 7) % 90 + 2} ${streets[i % streets.length]}`,
+    display_type: type,
+    features: JSON.stringify(features),
+    radio_freq: type === 'light_show' || features.includes('music') ? (87.6 + (i % 4) * 0.2).toFixed(1) : null,
+    start_date: '2026-12-01',
+    end_date: i % 2 ? '2026-12-31' : '2027-01-06',
+    lights_on: i % 3 === 0 ? '19:30' : '20:00',
+    lights_off: i % 2 ? '23:00' : '00:00',
+    theme: themes[i % themes.length],
+    setup_time: owner && i % 2 ? `${(i % 3) + 2} weekends` : null,
+    years_running: owner ? (i % 12) + 1 : null,
+    accessibility: i % 2 ? 'Flat footpath, pram friendly' : null,
+    parking: i % 3 ? 'Street parking, gets busy after 8pm' : null,
+    favourite_detail: i % 2 ? 'The singing reindeer on the roof' : null,
+  };
+}
+function applyDetails(id, i) {
+  const d = demoDetails(i);
+  const cols = Object.keys(d);
+  db.prepare(`UPDATE displays SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(d), id);
+}
 
 function demoPhotoSvg(i) {
   const dots = Array.from({ length: 140 }, (_, n) => {
@@ -55,13 +87,15 @@ for (const [i, [title, suburb, state, lat, lng]] of places.entries()) {
   const jpeg = await sharp(demoPhotoSvg(i)).jpeg().toBuffer();
   const photo = await savePhoto(jpeg);
   const desc = i % 3 === 0 ? '' : 'On every night from 7:30pm until midnight. Music on 88.0 FM, gold coin donations go to the local hospital.';
-  insert.run(title, desc, lat, lng, suburb, state, photo.id, photo.width, photo.height, photo.placeholder, currentSeason(), Date.now() - i * 3600e3, Date.now());
+  const { lastInsertRowid } = insert.run(title, desc, lat, lng, suburb, state, photo.id, photo.width, photo.height, photo.placeholder, currentSeason(), Date.now() - i * 3600e3, Date.now());
+  applyDetails(Number(lastInsertRowid), i);
 }
 // A couple waiting for review.
 for (const [title, suburb, state, lat, lng] of [['New one on Bridge St', 'West Tamworth', 'NSW', -31.0981, 150.9150], ['Uncle Rob’s Inflatables', 'Gungahlin', 'ACT', -35.1830, 149.1330]]) {
   const photo = await savePhoto(await sharp(demoPhotoSvg(9)).jpeg().toBuffer());
-  db.prepare(`INSERT INTO displays (title, description, lat, lng, suburb, state, photo, photo_w, photo_h, photo_lqip, status, season, created_at)
+  const { lastInsertRowid } = db.prepare(`INSERT INTO displays (title, description, lat, lng, suburb, state, photo, photo_w, photo_h, photo_lqip, status, season, created_at)
     VALUES (?, '', ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`).run(title, lat, lng, suburb, state, photo.id, photo.width, photo.height, photo.placeholder, currentSeason(), Date.now());
+  applyDetails(Number(lastInsertRowid), lat > -32 ? 2 : 4);
 }
 console.log(`Seeded ${places.length + 2} demo displays into ${config.dataDir}`);
 db.close();

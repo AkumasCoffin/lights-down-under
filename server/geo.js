@@ -65,7 +65,12 @@ export async function searchPlaces(query) {
     .map((r) => ({
       lat: Number(r.lat),
       lng: Number(r.lon),
-      name: r.name || locality(r.address) || r.display_name.split(',')[0],
+      name: (r.address?.house_number && r.address?.road ? `${r.address.house_number} ${r.address.road}` : '')
+        || r.name || locality(r.address) || r.display_name.split(',')[0],
+      exact: Boolean(r.address?.house_number),
+      suburb: locality(r.address),
+      state: stateCode(r.address),
+      postcode: r.address?.postcode || null,
       area: [locality(r.address), stateCode(r.address), r.address?.postcode]
         .filter((part, i, arr) => part && part !== r.name && arr.indexOf(part) === i)
         .join(' '),

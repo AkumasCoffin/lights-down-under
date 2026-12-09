@@ -72,6 +72,24 @@ const migrations = [
     created_at INTEGER NOT NULL
   );
   `,
+  // 2: richer display details from the submission form
+  `
+  ALTER TABLE displays ADD COLUMN relationship     TEXT;    -- 'owner' | 'visitor'
+  ALTER TABLE displays ADD COLUMN street           TEXT;    -- '12 Smith Street'
+  ALTER TABLE displays ADD COLUMN display_type     TEXT;    -- 'footpath' | 'walk_in' | 'light_show'
+  ALTER TABLE displays ADD COLUMN features         TEXT NOT NULL DEFAULT '[]';  -- JSON array of feature keys
+  ALTER TABLE displays ADD COLUMN radio_freq       TEXT;    -- '88.1'
+  ALTER TABLE displays ADD COLUMN start_date       TEXT;    -- 'YYYY-MM-DD'
+  ALTER TABLE displays ADD COLUMN end_date         TEXT;
+  ALTER TABLE displays ADD COLUMN lights_on        TEXT;    -- 'HH:MM', local time at the display
+  ALTER TABLE displays ADD COLUMN lights_off       TEXT;
+  ALTER TABLE displays ADD COLUMN theme            TEXT;
+  ALTER TABLE displays ADD COLUMN setup_time       TEXT;
+  ALTER TABLE displays ADD COLUMN years_running    INTEGER;
+  ALTER TABLE displays ADD COLUMN accessibility    TEXT;
+  ALTER TABLE displays ADD COLUMN parking          TEXT;
+  ALTER TABLE displays ADD COLUMN favourite_detail TEXT;
+  `,
 ];
 
 const { user_version: version } = db.prepare('PRAGMA user_version').get();

@@ -3,6 +3,7 @@ import { currentSeason } from '../config.js';
 import { requireUser, requireOwner, hashPassword, validatePassword } from '../auth.js';
 import { deletePhoto, photoUrls } from '../images.js';
 import { REPORT_REASONS } from './public.js';
+import { detailsFromRow } from '../fields.js';
 
 const STATUSES = ['pending', 'approved', 'rejected'];
 
@@ -23,6 +24,7 @@ function adminDisplay(row, reports) {
     createdAt: row.created_at,
     reviewedAt: row.reviewed_at,
     reviewedBy: row.reviewer_email || null,
+    ...detailsFromRow(row),
     reports: reports?.map((r) => ({ reason: REPORT_REASONS[r.reason] || r.reason, note: r.note, createdAt: r.created_at })),
   };
 }
@@ -70,6 +72,7 @@ export default async function adminRoutes(app) {
           status: { type: 'string', enum: STATUSES },
           title: { type: 'string', minLength: 3, maxLength: 80 },
           description: { type: 'string', maxLength: 600 },
+          street: { type: 'string', minLength: 3, maxLength: 120 },
           clearReports: { type: 'boolean' },
           relist: { type: 'boolean' },
         },
@@ -81,10 +84,11 @@ export default async function adminRoutes(app) {
     const existing = db.prepare('SELECT * FROM displays WHERE id = ?').get(id);
     if (!existing) return reply.code(404).send({ error: 'That display no longer exists.' });
 
-    const { status, title, description, clearReports, relist } = request.body;
+    const { status, title, description, street, clearReports, relist } = request.body;
     transaction(() => {
       if (title !== undefined) db.prepare('UPDATE displays SET title = ? WHERE id = ?').run(title.trim(), id);
       if (description !== undefined) db.prepare('UPDATE displays SET description = ? WHERE id = ?').run(description.trim(), id);
+      if (street !== undefined) db.prepare('UPDATE displays SET street = ? WHERE id = ?').run(street.trim(), id);
       if (status !== undefined) {
         db.prepare('UPDATE displays SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ?')
           .run(status, Date.now(), request.user.id, id);

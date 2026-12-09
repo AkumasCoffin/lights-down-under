@@ -1,6 +1,7 @@
 import { h, api } from './dom.js';
 import { mountFestoon } from './lights.js';
 import { photoEl } from './photo.js';
+import { detailSections, addressText } from './details.js';
 
 mountFestoon(document.getElementById('festoon'));
 
@@ -17,7 +18,8 @@ const VIEWS = [
   { id: 'settings', label: 'Accounts' },
 ];
 
-const state = { user: null, view: 'pending', season: null, summary: null };
+const state = { user: null, view: 'pending', season: null, summary: null, form: null };
+api('/api/config').then((c) => { state.form = c.form; }).catch(() => {});
 
 const rtf = new Intl.RelativeTimeFormat('en-AU', { numeric: 'auto' });
 function ago(ms) {
@@ -30,7 +32,7 @@ function ago(ms) {
 }
 
 function placeText(d) {
-  return [d.suburb, [d.state, d.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Location not identified';
+  return addressText(d) || 'Location not identified';
 }
 
 // ---------- Auth ----------
@@ -209,7 +211,8 @@ function reviewCard(d) {
   const body = h('div', { class: 'review-body' },
     titleEl,
     h('p', { class: 'meta' }, placeText(d), ' – ', h('a', { href: osm, target: '_blank', rel: 'noopener' }, 'see the location')),
-    descEl,
+    h('div', { class: 'review-details' }, detailSections(d, state.form)),
+    descEl ? h('div', { class: 'detail-block' }, h('h3', null, 'More info'), descEl) : null,
     h('p', { class: 'meta' }, `Submitted ${ago(d.createdAt)}`, d.reviewedBy ? `, reviewed by ${d.reviewedBy}` : ''),
     d.reports?.length ? h('ul', { class: 'reports' }, d.reports.map((r) => h('li', null, r.reason, r.note ? h('small', null, `“${r.note}”`) : null, h('small', null, ago(r.createdAt))))) : null,
   );
@@ -219,6 +222,7 @@ function reviewCard(d) {
 
   function startEdit() {
     const t = h('input', { class: 'input', value: d.title, maxlength: 80, required: true });
+    const st = h('input', { class: 'input', value: d.street || '', maxlength: 120 });
     const ds = h('textarea', { class: 'input', maxlength: 600, rows: 4 });
     ds.value = d.description;
     const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save changes');
@@ -226,6 +230,7 @@ function reviewCard(d) {
     const notice = h('p', { class: 'notice', 'aria-live': 'polite' });
     const form = h('form', { class: 'edit-form' },
       h('label', { class: 'field' }, h('span', null, 'Name'), t),
+      h('label', { class: 'field' }, h('span', null, 'Street address'), st),
       h('label', { class: 'field' }, h('span', null, 'Details'), ds),
       h('div', { class: 'review-actions', style: 'padding: 0' }, save, cancel),
       notice);
@@ -235,10 +240,9 @@ function reviewCard(d) {
       e.preventDefault();
       save.disabled = true;
       try {
-        const updated = await guarded(() => api(`/api/admin/displays/${d.id}`, { method: 'PATCH', body: { title: t.value.trim(), description: ds.value.trim() } }));
+        const updated = await guarded(() => api(`/api/admin/displays/${d.id}`, { method: 'PATCH', body: { title: t.value.trim(), description: ds.value.trim(), ...(st.value.trim().length >= 3 ? { street: st.value.trim() } : {}) } }));
         if (!updated) return;
-        d.title = updated.title;
-        d.description = updated.description;
+        Object.assign(d, updated);
         card.replaceWith(reviewCard(d));
       } catch (err) {
         notice.textContent = err.message;

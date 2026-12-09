@@ -177,10 +177,34 @@ Turnstile is skipped when its keys aren't set. `npm run og` regenerates the link
 |---|---|---|
 | GET | `/api/config` | public |
 | GET | `/api/displays`, `/api/displays/:id` | public (approved, current season) |
-| POST | `/api/displays` (multipart: title, description, lat, lng, photo, cf-turnstile-response) | public, 6/hour |
+| POST | `/api/displays` (multipart, see below) | public, 6/hour |
 | POST | `/api/displays/:id/report` `{reason, note}` | public, 10/hour |
 | GET | `/api/geocode?q=` | public, 30/min |
 | POST | `/api/auth/login`, `/api/auth/logout`, `/api/auth/password` · GET `/api/auth/me` | — |
 | GET | `/api/admin/summary`, `/api/admin/displays?view=pending\|reported\|approved\|rejected&season=` | signed in |
 | PATCH / DELETE | `/api/admin/displays/:id` | signed in |
 | GET / POST / DELETE | `/api/admin/users` | owners |
+
+### Submitting a display
+
+The add form is five short steps. Its fields go to `POST /api/displays` as multipart form data:
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `title` | yes | 3–80 characters |
+| `relationship` | yes | `owner` (my display) or `visitor` (one I visited) |
+| `street`, `suburb`, `state` | yes | street must include a house number (`12 Smith St`, `3/45 Smith St`, `Lot 7 Gum Rd`) |
+| `postcode` | | 4 digits; filled from the map if left blank |
+| `lat`, `lng` | yes | the pin; must be in Australia |
+| `displayType` | yes | `footpath`, `walk_in` or `light_show` |
+| `features` | | JSON array of keys from `/api/config` → `form.features`; unknown keys are dropped |
+| `radioFreq` | | FM, 87.5–108 |
+| `startDate`, `endDate` | | `YYYY-MM-DD` |
+| `lightsOn`, `lightsOff` | | `HH:MM` local time at the display; off can be after midnight |
+| `theme`, `favouriteDetail`, `accessibility`, `parking` | | short text |
+| `yearsRunning`, `setupTime` | | owners only; ignored for visitors |
+| `description` | | free text, up to 600 characters |
+| `photo` | yes | JPEG, PNG, WebP, HEIC… |
+| `cf-turnstile-response` | when Turnstile is on | |
+
+The labels for every choice come from `/api/config` (`form.relationships`, `form.displayTypes`, `form.features`, `form.states`), so the form and the server can't drift apart. The map shows "On now" using the display's own state timezone.

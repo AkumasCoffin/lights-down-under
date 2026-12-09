@@ -16,6 +16,12 @@ const { hashPassword } = await import('../server/auth.js');
 const sharp = (await import('sharp')).default;
 
 const ORIGIN = 'https://ldu.example';
+const DETAILS = {
+  relationship: 'owner', street: '12 Peel Street', suburb: 'Tamworth', state: 'NSW', postcode: '2340',
+  displayType: 'light_show', features: JSON.stringify(['music', 'inflatables', 'bogus']), radioFreq: '88.1 FM',
+  startDate: '2026-12-01', endDate: '2026-12-31', lightsOn: '19:30', lightsOff: '23:00',
+  theme: 'Classic', setupTime: '3 weekends', yearsRunning: '7', parking: 'Street parking', favouriteDetail: 'The singing reindeer',
+};
 let app;
 let jpeg;
 
@@ -41,7 +47,9 @@ function multipart(fields, file) {
     parts.push(file.data, Buffer.from('\r\n'));
   }
   parts.push(Buffer.from(`--${boundary}--\r\n`));
-  return { payload: Buffer.concat(parts), headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, origin: ORIGIN } };
+  // Each request gets its own visitor IP so the per-IP rate limit doesn't trip during tests.
+  const ip = `198.51.100.${Math.floor(Math.random() * 250) + 1}`;
+  return { payload: Buffer.concat(parts), headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, origin: ORIGIN, 'cf-connecting-ip': ip } };
 }
 
 async function login(email, password) {
@@ -80,7 +88,7 @@ test('security headers are set', async () => {
 });
 
 test('submission → pending → approve → public, with photo variants', async () => {
-  const body = multipart({ title: '<img src=x onerror=alert(1)> Reindeer', description: 'Nightly 8–11pm', lat: '-31.0905', lng: '150.9291' },
+  const body = multipart({ ...DETAILS, title: '<img src=x onerror=alert(1)> Reindeer', description: 'Nightly 8–11pm', lat: '-31.0905', lng: '150.9291' },
     { name: 'lights.jpg', type: 'image/jpeg', data: jpeg });
   const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
   assert.equal(res.statusCode, 201, res.body);
@@ -92,6 +100,10 @@ test('submission → pending → approve → public, with photo variants', async
   const row = db.prepare('SELECT * FROM displays WHERE id = ?').get(id);
   assert.equal(row.status, 'pending');
   assert.equal(row.suburb, 'Tamworth');
+  assert.equal(row.street, '12 Peel Street');
+  assert.equal(row.features, '["music","inflatables"]', 'unknown features dropped');
+  assert.equal(row.radio_freq, '88.1');
+  assert.equal(row.years_running, 7);
   assert.equal(row.state, 'NSW');
   assert.equal(row.photo_w, 720);
   assert.match(row.photo_lqip, /^data:image\/webp;base64,/);
@@ -114,6 +126,10 @@ test('submission → pending → approve → public, with photo variants', async
   assert.equal(list[0].title, '<img src=x onerror=alert(1)> Reindeer'); // stored as text; UI renders via textContent
   assert.equal(list[0].photo.preview.avif, `/uploads/${row.photo}_preview.avif`);
   assert.equal('submitter_hash' in list[0], false);
+  assert.equal(list[0].displayType, 'light_show');
+  assert.deepEqual(list[0].features, ['music', 'inflatables']);
+  assert.equal(list[0].timezone, 'Australia/Sydney');
+  assert.equal(list[0].lightsOn, '19:30');
 
   const img = await app.inject(list[0].photo.sq.avif);
   assert.equal(img.statusCode, 200);
@@ -121,7 +137,7 @@ test('submission → pending → approve → public, with photo variants', async
 });
 
 test('rejects non-images disguised as images', async () => {
-  const body = multipart({ title: 'Sneaky', lat: '-31.09', lng: '150.93' },
+  const body = multipart({ ...DETAILS, title: 'Sneaky', lat: '-31.09', lng: '150.93' },
     { name: 'shell.php.jpg', type: 'image/jpeg', data: Buffer.from('<?php system($_GET["c"]); ?>') });
   const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
   assert.equal(res.statusCode, 400);
@@ -129,10 +145,45 @@ test('rejects non-images disguised as images', async () => {
 });
 
 test('rejects locations outside Australia', async () => {
-  const body = multipart({ title: 'London lights', lat: '51.5', lng: '-0.12' }, { name: 'a.jpg', type: 'image/jpeg', data: jpeg });
+  const body = multipart({ ...DETAILS, title: 'London lights', lat: '51.5', lng: '-0.12' }, { name: 'a.jpg', type: 'image/jpeg', data: jpeg });
   const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
   assert.equal(res.statusCode, 400);
   assert.equal(res.json().field, 'location');
+});
+
+test('validates the new form fields', async () => {
+  const cases = [
+    [{ street: 'Peel Street' }, 'street'],
+    [{ relationship: 'neighbour' }, 'relationship'],
+    [{ displayType: 'drone_show' }, 'displayType'],
+    [{ state: 'XX' }, 'state'],
+    [{ postcode: '23' }, 'postcode'],
+    [{ radioFreq: '200' }, 'radioFreq'],
+    [{ startDate: '2026-12-20', endDate: '2026-12-01' }, 'endDate'],
+    [{ lightsOn: '25:00' }, 'lightsOn'],
+    [{ yearsRunning: 'lots' }, 'yearsRunning'],
+  ];
+  for (const [override, field] of cases) {
+    const body = multipart({ ...DETAILS, ...override, title: 'Check', lat: '-31.09', lng: '150.93' }, { name: 'a.jpg', type: 'image/jpeg', data: jpeg });
+    const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
+    assert.equal(res.statusCode, 400, `${field}: ${res.body}`);
+    assert.equal(res.json().field, field);
+  }
+  for (const street of ['3/45 Smith St', '12A Smith Street', 'Unit 3, 45 Smith St', 'Lot 7 Gum Rd', '12-14 Smith St']) {
+    const body = multipart({ ...DETAILS, street, title: 'Okay', lat: '-31.09', lng: 'x' }, null);
+    const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
+    assert.equal(res.json().field, 'location', `${street} should pass the street check`); // fails later, on location
+  }
+});
+
+test('visitors can’t set owner-only fields', async () => {
+  const body = multipart({ ...DETAILS, relationship: 'visitor', title: 'Seen it', lat: '-31.0911', lng: '150.9301' },
+    { name: 'a.jpg', type: 'image/jpeg', data: jpeg });
+  const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
+  assert.equal(res.statusCode, 201, res.body);
+  const row = db.prepare('SELECT setup_time, years_running FROM displays WHERE id = ?').get(res.json().id);
+  assert.equal(row.setup_time, null);
+  assert.equal(row.years_running, null);
 });
 
 test('admin API requires a session', async () => {

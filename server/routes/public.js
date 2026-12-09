@@ -5,6 +5,9 @@ import { savePhoto, deletePhoto, photoUrls, PhotoError } from '../images.js';
 import { searchPlaces, reverseGeocode, GeoBusyError } from '../geo.js';
 import { verifyTurnstile } from '../turnstile.js';
 import { clientIp } from '../util.js';
+import {
+  RELATIONSHIPS, DISPLAY_TYPES, FEATURES, STATES, cleanText, parseDetails, detailsFromRow, FieldError,
+} from '../fields.js';
 
 export const REPORT_REASONS = {
   gone: 'Not there or lights are off this year',
@@ -25,17 +28,9 @@ export function publicDisplay(row) {
     state: row.state,
     photo: photoUrls(row),
     createdAt: row.created_at,
+    ...detailsFromRow(row),
   };
 }
-
-const cleanText = (value, max) =>
-  String(value ?? '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-    .replace(/[ \t]+/g, ' ')
-    .trim()
-    .slice(0, max);
 
 export default async function publicRoutes(app) {
   app.get('/api/config', async () => ({
@@ -44,6 +39,7 @@ export default async function publicRoutes(app) {
     reportReasons: REPORT_REASONS,
     maxUploadMb: config.maxUploadMb,
     tiles: config.tiles,
+    form: { relationships: RELATIONSHIPS, displayTypes: DISPLAY_TYPES, features: FEATURES, states: STATES },
   }));
 
   app.get('/api/displays', async (request, reply) => {
@@ -110,15 +106,22 @@ export default async function publicRoutes(app) {
     const lat = Number(fields.lat);
     const lng = Number(fields.lng);
 
-    if (title.length < 3) return reply.code(400).send({ error: 'Give your display a name of at least 3 characters.', field: 'title' });
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inAustralia(lat, lng)) {
-      return reply.code(400).send({ error: 'Set a location in Australia for your display.', field: 'location' });
+    if (title.length < 3) return reply.code(400).send({ error: 'Give the display a name of at least 3 characters.', field: 'title' });
+    let details;
+    try {
+      details = parseDetails(fields);
+    } catch (err) {
+      if (err instanceof FieldError) return reply.code(400).send({ error: err.message, field: err.field });
+      throw err;
     }
-    if (!photoBuffer?.length) return reply.code(400).send({ error: 'Add a photo of your lights.', field: 'photo' });
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inAustralia(lat, lng)) {
+      return reply.code(400).send({ error: 'Put the pin on the display’s location in Australia.', field: 'location' });
+    }
+    if (!photoBuffer?.length) return reply.code(400).send({ error: 'Add a photo of the lights.', field: 'photo' });
 
     const place = await reverseGeocode(lat, lng);
     if (place.inAu === false) {
-      return reply.code(400).send({ error: 'That location is outside Australia. Move the pin onto your house.', field: 'location' });
+      return reply.code(400).send({ error: 'That pin is outside Australia. Move it onto the house.', field: 'location' });
     }
 
     let photo;
@@ -129,14 +132,27 @@ export default async function publicRoutes(app) {
       throw err;
     }
 
+    const row = {
+      title,
+      description,
+      lat: Math.round(lat * 1e6) / 1e6,
+      lng: Math.round(lng * 1e6) / 1e6,
+      ...details,
+      // The address the person typed wins; fall back to the map's postcode if they left it out.
+      postcode: details.postcode || place.postcode,
+      photo: photo.id,
+      photo_w: photo.width,
+      photo_h: photo.height,
+      photo_lqip: photo.placeholder,
+      season: currentSeason(),
+      submitter_hash: hashIp(ip),
+      created_at: Date.now(),
+    };
     try {
-      const { lastInsertRowid } = db.prepare(`
-        INSERT INTO displays (title, description, lat, lng, suburb, state, postcode,
-          photo, photo_w, photo_h, photo_lqip, season, submitter_hash, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(title, description, Math.round(lat * 1e6) / 1e6, Math.round(lng * 1e6) / 1e6,
-        place.suburb, place.state, place.postcode, photo.id, photo.width, photo.height, photo.placeholder,
-        currentSeason(), hashIp(ip), Date.now());
+      const cols = Object.keys(row);
+      const { lastInsertRowid } = db.prepare(
+        `INSERT INTO displays (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+      ).run(...Object.values(row));
       return reply.code(201).send({ id: Number(lastInsertRowid), status: 'pending' });
     } catch (err) {
       await deletePhoto(photo.id);
