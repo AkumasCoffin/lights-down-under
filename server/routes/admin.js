@@ -6,6 +6,7 @@ import { REPORT_REASONS } from './public.js';
 import { detailsFromRow } from '../fields.js';
 import { ratingSummary, visitCount } from './ratings.js';
 import { sendEditLinkQuietly } from '../editlinks.js';
+import { syncAutoStreets } from '../streets.js';
 
 const STATUSES = ['pending', 'approved', 'rejected'];
 
@@ -45,6 +46,7 @@ export default async function adminRoutes(app) {
       counts[row.status] = row.n;
     }
     counts.reported = db.prepare(`SELECT COUNT(*) AS n FROM displays WHERE season = ? AND status = 'approved' AND report_count > 0`).get(season).n;
+    counts.streets = db.prepare('SELECT COUNT(*) AS n FROM streets WHERE season = ?').get(season).n;
     counts.edited = db.prepare(`SELECT COUNT(*) AS n FROM displays WHERE season = ? AND status = 'approved' AND edited_at IS NOT NULL`).get(season).n;
     const seasons = db.prepare('SELECT DISTINCT season FROM displays ORDER BY season DESC').all().map((r) => r.season);
     if (!seasons.includes(currentSeason())) seasons.unshift(currentSeason());
@@ -118,6 +120,7 @@ export default async function adminRoutes(app) {
     const row = db.prepare(`SELECT d.*, u.email AS reviewer_email FROM displays d LEFT JOIN users u ON u.id = d.reviewed_by WHERE d.id = ?`).get(id);
     // First approval: tell the owner it's live (their email also has the edit link).
     if (status === 'approved' && existing.status === 'pending') sendEditLinkQuietly(row, 'approved', request.log);
+    if (status !== undefined || relist || street !== undefined) syncAutoStreets(request.log);
     return adminDisplay(row, []);
   });
 
@@ -127,6 +130,7 @@ export default async function adminRoutes(app) {
     if (!row) return reply.code(404).send({ error: 'That display no longer exists.' });
     db.prepare('DELETE FROM displays WHERE id = ?').run(id);
     await deletePhoto(row.photo);
+    syncAutoStreets(request.log);
     return { ok: true };
   });
 

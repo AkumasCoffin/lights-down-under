@@ -28,6 +28,15 @@ let jpeg;
 // Stub Nominatim so tests don't hit the network.
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts) => {
+  if (String(url).includes('nominatim') && String(url).includes('polygon_geojson')) {
+    // Street shape lookups: Peel Street, Tamworth exists; anything else doesn't.
+    const found = decodeURIComponent(String(url)).toLowerCase().includes('peel street, tamworth');
+    return new Response(JSON.stringify(found ? [{
+      category: 'highway', name: 'Peel Street', lat: '-31.0905', lon: '150.9291',
+      address: { road: 'Peel Street', suburb: 'Tamworth', state: 'New South Wales', 'ISO3166-2-lvl4': 'AU-NSW', country_code: 'au' },
+      geojson: { type: 'LineString', coordinates: [[150.925, -31.09], [150.9291, -31.0905], [150.933, -31.091]] },
+    }] : []), { status: 200 });
+  }
   if (String(url).includes('nominatim')) {
     return new Response(JSON.stringify({
       address: { house_number: '345', road: 'Peel Street', suburb: 'Tamworth', state: 'New South Wales', 'ISO3166-2-lvl4': 'AU-NSW', postcode: '2340', country_code: 'au' },
@@ -52,8 +61,8 @@ function multipart(fields, file) {
   return { payload: Buffer.concat(parts), headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, origin: ORIGIN, 'cf-connecting-ip': ip } };
 }
 
-async function login(email, password) {
-  const res = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: ORIGIN }, payload: { email, password } });
+async function login(email, password, ip) {
+  const res = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: ORIGIN, ...(ip ? { 'cf-connecting-ip': ip } : {}) }, payload: { email, password } });
   return { res, cookie: res.cookies.find((c) => c.name === 'ldu_session') };
 }
 
@@ -448,4 +457,89 @@ test('pages are fetched fresh each visit', async () => {
     const res = await app.inject({ url });
     assert.equal(res.headers['cache-control'], 'no-cache', url);
   }
+});
+
+test('street names are tidied so houses on the same street match', async () => {
+  const { streetName } = await import('../server/streets.js');
+  assert.equal(streetName('12 Peel St'), 'Peel Street');
+  assert.equal(streetName('Unit 2/14 peel street'), 'Peel Street');
+  assert.equal(streetName('3-5 Old Prospect Rd.'), 'Old Prospect Road');
+  assert.equal(streetName('Lot 7 Acacia Pl'), 'Acacia Place');
+  assert.equal(streetName('42'), null);
+});
+
+test('light streets: found automatically, marked by moderators, shown on suburb pages', async () => {
+  const { syncAutoStreetsNow, AUTO_MIN } = await import('../server/streets.js');
+  for (let i = 0; i < AUTO_MIN; i++) await approvedDisplay(`Peel house ${i}`);
+  await syncAutoStreetsNow();
+  let streets = (await app.inject({ url: '/api/streets' })).json().streets;
+  const peel = streets.find((s) => s.name === 'Peel Street');
+  assert.ok(peel, 'Peel Street became a light street');
+  assert.equal(peel.kind, 'auto');
+  assert.ok(peel.displayIds.length >= AUTO_MIN);
+  assert.equal(peel.lines[0].length, 3, 'has the street shape');
+  assert.deepEqual(peel.lines[0][0], [-31.09, 150.925], 'stored as [lat, lng]');
+
+  // Moderators: login required; OSM lookup must find the street in that suburb.
+  assert.equal((await app.inject({ method: 'POST', url: '/api/admin/streets', headers: { origin: ORIGIN }, payload: { name: 'Maple St', suburb: 'Greystanes', state: 'NSW' } })).statusCode, 401);
+  const { cookie } = await login('owner@example.com', 'correct horse battery', '198.51.100.7');
+  const headers = { origin: ORIGIN, cookie: `ldu_session=${cookie.value}` };
+  const missing = await app.inject({ method: 'POST', url: '/api/admin/streets', headers, payload: { name: 'Maple St', suburb: 'Greystanes', state: 'NSW' } });
+  assert.equal(missing.statusCode, 422);
+  assert.match(missing.json().error, /Couldn’t find Maple Street in Greystanes/);
+  // ...or be placed by hand.
+  const placed = await app.inject({ method: 'POST', url: '/api/admin/streets', headers, payload: { name: 'Maple St', suburb: 'Greystanes', state: 'NSW', note: 'Both sides', lat: -33.82, lng: 150.94 } });
+  assert.equal(placed.statusCode, 200, placed.body);
+  assert.equal(placed.json().name, 'Maple Street');
+  assert.equal((await app.inject({ method: 'POST', url: '/api/admin/streets', headers, payload: { name: 'Maple Street', suburb: 'greystanes', state: 'NSW', lat: -33.82, lng: 150.94 } })).statusCode, 422, 'no duplicates');
+  // Marking an automatic street takes it over.
+  const marked = await app.inject({ method: 'POST', url: '/api/admin/streets', headers, payload: { name: 'Peel Street', suburb: 'Tamworth', state: 'NSW', note: 'Best after 9pm' } });
+  assert.equal(marked.json().kind, 'manual');
+  assert.equal(marked.json().id, peel.id);
+
+  streets = (await app.inject({ url: '/api/streets' })).json().streets;
+  assert.equal(streets.filter((s) => s.name === 'Peel Street').length, 1);
+
+  // A suburb with only a marked street gets a page; the street is on it.
+  const page = await app.inject({ url: '/nsw/greystanes' });
+  assert.equal(page.statusCode, 200);
+  assert.match(page.body, /Light streets/);
+  assert.match(page.body, /Maple Street/);
+  assert.match(page.body, /Both sides/);
+  assert.match((await app.inject({ url: '/nsw' })).body, /Greystanes<\/a> <span>1 light street/);
+  assert.match((await app.inject({ url: '/sitemap.xml' })).body, /\/nsw\/greystanes</);
+
+  const del = await app.inject({ method: 'DELETE', url: `/api/admin/streets/${placed.json().id}`, headers });
+  assert.equal(del.statusCode, 200);
+  assert.equal((await app.inject({ url: '/nsw/greystanes' })).statusCode, 404);
+});
+
+test('owner stats count views and yard-sign scans, once per connection a day', async () => {
+  const id = await approvedDisplay('Stats house');
+  const { editToken, newNonce } = await import('../server/editlinks.js');
+  db.prepare('UPDATE displays SET edit_nonce = ? WHERE id = ?').run(newNonce(), id);
+  const token = editToken(db.prepare('SELECT * FROM displays WHERE id = ?').get(id));
+  const open = (ip, src = '') => app.inject({ url: `/api/displays/${id}?count=1${src}`, headers: { 'cf-connecting-ip': ip } });
+
+  await open('203.0.113.1');
+  await open('203.0.113.1'); // same connection, same day: once
+  await open('203.0.113.2', '&src=sign');
+  await open('203.0.113.1', '&src=sign'); // already viewed today, but this is their first scan
+  await app.inject({ url: `/api/displays/${id}` }); // the map refreshing data doesn't count
+  await app.inject({ method: 'POST', url: `/api/displays/${id}/visit`, headers: { origin: ORIGIN, 'cf-connecting-ip': '203.0.113.9' } });
+
+  assert.equal((await app.inject({ url: `/api/edit/${id}/stats`, headers: { 'x-edit-token': 'x'.repeat(32) } })).statusCode, 403);
+  const stats = (await app.inject({ url: `/api/edit/${id}/stats`, headers: { 'x-edit-token': token } })).json();
+  assert.deepEqual(stats.week, { views: 2, scans: 2, visits: 1, ratings: 0 });
+  assert.equal(stats.season.views, 2);
+  assert.equal(stats.rating, null);
+});
+
+test('yard sign QR code points at the display', async () => {
+  const id = await approvedDisplay('Sign house');
+  const res = await app.inject({ url: `/qr/${id}.svg` });
+  assert.equal(res.statusCode, 200);
+  assert.match(res.headers['content-type'], /image\/svg\+xml/);
+  assert.match(res.body, /^<svg/);
+  assert.equal((await app.inject({ url: '/qr/999999.svg' })).statusCode, 404);
 });

@@ -6,6 +6,7 @@ import { searchPlaces, reverseGeocode, reverseAddress, GeoBusyError } from '../g
 import { verifyTurnstile } from '../turnstile.js';
 import { clientIp } from '../util.js';
 import { readForm } from '../multipart.js';
+import { countView } from '../stats.js';
 import { canEmail } from '../mailer.js';
 import { EMAIL_RE, newNonce, sendEditLinkQuietly } from '../editlinks.js';
 import { ratingSummaries, ratingSummary, NO_RATING, visitCounts, visitCount } from './ratings.js';
@@ -64,6 +65,7 @@ export default async function publicRoutes(app) {
     const row = db.prepare(`SELECT * FROM displays WHERE id = ? AND status = 'approved' AND season = ?`)
       .get(Number(request.params.id), currentSeason());
     if (!row) return reply.code(404).send({ error: 'That display isn’t on the map.' });
+    if (request.query.count !== undefined) countView(row.id, hashIp(clientIp(request)), request.query.src === 'sign');
     return { ...publicDisplay(row), rating: ratingSummary(row.id), visits: visitCount(row.id) };
   });
 

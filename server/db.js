@@ -125,6 +125,35 @@ const migrations = [
   ALTER TABLE displays ADD COLUMN edited_at   INTEGER;   -- set when an owner edits a live display, until a moderator checks it
   CREATE INDEX displays_owner_email ON displays(owner_email);
   `,
+  // 5: owner stats (daily views and yard-sign scans) and light streets.
+  `
+  CREATE TABLE display_stats (
+    display_id INTEGER NOT NULL REFERENCES displays(id) ON DELETE CASCADE,
+    day        TEXT NOT NULL,               -- 'YYYY-MM-DD', Sydney time
+    views      INTEGER NOT NULL DEFAULT 0,  -- detail panel opened (once per connection per day)
+    scans      INTEGER NOT NULL DEFAULT 0,  -- opened from the QR code on the owner's yard sign
+    PRIMARY KEY (display_id, day)
+  );
+
+  -- Streets where lots of houses are lit up. 'manual' ones are marked by a moderator without
+  -- listing each house; 'auto' ones are found when several listed displays share a street.
+  CREATE TABLE streets (
+    id         INTEGER PRIMARY KEY,
+    kind       TEXT NOT NULL CHECK (kind IN ('manual', 'auto')),
+    key        TEXT NOT NULL,               -- 'NSW|tamworth|marius street', for matching displays
+    name       TEXT NOT NULL,
+    suburb     TEXT NOT NULL,
+    state      TEXT NOT NULL,
+    note       TEXT NOT NULL DEFAULT '',
+    lat        REAL NOT NULL,               -- where its label and directions go
+    lng        REAL NOT NULL,
+    lines      TEXT,                        -- JSON [[[lat, lng], ...], ...] from OpenStreetMap, if found
+    season     INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    UNIQUE (season, key)
+  );
+  `,
 ];
 
 const { user_version: version } = db.prepare('PRAGMA user_version').get();

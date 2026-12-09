@@ -2,6 +2,7 @@ import { h, api, icon } from './dom.js';
 import { mountFestoon, bulbMarkup, colorFor } from './lights.js';
 import { photoEl } from './photo.js';
 import { detailSections, liveStatus, addressText, areaPath } from './details.js';
+import { MAX_STOPS, bestOrder, tripKm, km, googleMapsUrl, appleMapsUrl, parseTrail } from './route.js';
 
 const AU_BOUNDS = [[-43.7, 113.2], [-10.6, 153.7]];
 const LIST_LIMIT = 50;
@@ -40,7 +41,16 @@ const state = {
   myVisits: new Set(),
   topSuburb: '',
   topState: '',
+  streets: [],
+  streetById: new Map(),
+  streetMarkers: new Map(),
+  trail: [],
+  trailStart: null,
+  fromSign: null,
 };
+
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const IS_APPLE = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
 
 // ---------- Chrome ----------
 mountFestoon($('festoon'));
@@ -130,6 +140,51 @@ function highlightActive() {
 map.on('moveend zoomend', highlightActive);
 cluster.on('animationend spiderfied', highlightActive);
 
+// ---------- Light streets on the map ----------
+// Drawn as a string of bulbs along the street (from zoom 13), with a name tag that clusters with the displays.
+const STREET_ZOOM = 13;
+const streetLines = L.layerGroup();
+
+function streetIcon(s) {
+  return L.divIcon({
+    className: 'street-marker',
+    html: `<span class="street-tag"><span class="street-tag-bulbs" aria-hidden="true"><i></i><i></i><i></i></span>${escHtml(s.name)}</span>`,
+    iconSize: [0, 0],
+  });
+}
+
+function buildStreets() {
+  streetLines.clearLayers();
+  for (const m of state.streetMarkers.values()) cluster.removeLayer(m);
+  state.streetMarkers.clear();
+  const markers = [];
+  for (const s of state.streets) {
+    for (const line of s.lines) {
+      streetLines.addLayer(L.polyline(line, { className: 'street-glow', weight: 18, interactive: false }));
+      streetLines.addLayer(L.polyline(line, { className: 'street-wire', weight: 2, interactive: false }));
+      const bulbs = L.polyline(line, { className: `street-bulbs c-${colorFor(s.id)}`, weight: 7, dashArray: '0.5 14', lineCap: 'round' });
+      bulbs.on('click', () => openStreet(s.id));
+      streetLines.addLayer(bulbs);
+    }
+    const marker = L.marker([s.lat, s.lng], { icon: streetIcon(s), title: `${s.name}, a light street`, alt: s.name });
+    marker.on('click', () => openStreet(s.id));
+    state.streetMarkers.set(s.id, marker);
+    markers.push(marker);
+  }
+  cluster.addLayers(markers);
+  showStreetLines();
+}
+
+function showStreetLines() {
+  const show = map.getZoom() >= STREET_ZOOM;
+  if (show && !map.hasLayer(streetLines)) streetLines.addTo(map);
+  if (!show && map.hasLayer(streetLines)) map.removeLayer(streetLines);
+}
+map.on('zoomend', showStreetLines);
+
+/** The light street a display is on, if any. */
+const streetOf = (displayId) => state.streets.find((s) => s.displayIds.includes(displayId)) || null;
+
 // ---------- Data ----------
 async function loadConfig() {
   try {
@@ -138,10 +193,16 @@ async function loadConfig() {
 }
 
 async function loadDisplays() {
-  const data = await api('/api/displays');
+  const [data, streets] = await Promise.all([
+    api('/api/displays'),
+    api('/api/streets').catch(() => ({ streets: state.streets })),
+  ]);
   state.displays = data.displays;
   state.byId = new Map(data.displays.map((d) => [d.id, d]));
+  state.streets = streets.streets;
+  state.streetById = new Map(state.streets.map((s) => [s.id, s]));
   buildMarkers();
+  buildStreets();
   highlightActive();
   if (state.mode === 'browse') renderBrowse();
 }
@@ -150,10 +211,11 @@ async function loadDisplays() {
 function setMode(mode) {
   state.mode = mode;
   clearTimeout(browseTimer);
-  els.stage.classList.remove('mode-browse', 'mode-detail', 'mode-add', 'mode-top');
+  els.stage.classList.remove('mode-browse', 'mode-detail', 'mode-add', 'mode-top', 'mode-trail');
   els.stage.classList.add(`mode-${mode}`);
   els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form');
-  if (mode === 'detail' || mode === 'top') els.panel.classList.add('is-detail');
+  if (mode === 'detail' || mode === 'top' || mode === 'trail') els.panel.classList.add('is-detail');
+  if (mode !== 'trail') map.removeLayer(trailLayer);
   els.topBtn.setAttribute('aria-pressed', String(mode === 'top'));
   els.panelHandle.setAttribute('aria-expanded', 'false');
   els.stage.classList.remove('sheet-expanded');
@@ -181,9 +243,11 @@ function renderBrowse() {
     .map((d) => ({ d, dist: center.distanceTo([d.lat, d.lng]) }))
     .sort((a, b) => a.dist - b.dist)
     .map((x) => x.d);
+  const streetsInView = map.getZoom() > 6 ? state.streets.filter((s) => bounds.contains([s.lat, s.lng])) : [];
 
   const body = [];
-  if (total === 0) {
+  if (state.trail.length) body.push(trailBar());
+  if (total === 0 && !state.streets.length) {
     body.push(
       h('h2', { class: 'panel-title' }, 'No displays on the map yet'),
       h('div', { class: 'empty' },
@@ -196,6 +260,8 @@ function renderBrowse() {
       h('h2', { class: 'panel-title' }, `${total.toLocaleString()} ${total === 1 ? 'display' : 'displays'} across Australia`),
       h('p', { class: 'panel-sub' }, 'Search your suburb, or use Near me to see houses close to you.'),
     );
+  } else if (inView.length === 0 && streetsInView.length) {
+    body.push(h('h2', { class: 'panel-title' }, `${streetsInView.length} light ${streetsInView.length === 1 ? 'street' : 'streets'} on this map`));
   } else if (inView.length === 0) {
     body.push(
       h('h2', { class: 'panel-title' }, 'No displays in this area yet'),
@@ -211,6 +277,13 @@ function renderBrowse() {
       body.push(h('button', { class: 'btn btn-ghost suburb-top', type: 'button', onclick: () => openLeaderboard(here.state, here.suburb) },
         icon('trophy'), `Top rated in ${here.suburb}`));
     }
+  }
+
+  if (streetsInView.length) {
+    if (inView.length) body.push(h('h3', { class: 'list-heading' }, 'Light streets'));
+    body.push(h('p', { class: 'panel-sub street-sub' }, 'Streets where lots of houses are lit up. Drive or walk the whole street.'));
+    body.push(h('ul', { class: 'display-list street-rows' }, streetsInView.slice(0, LIST_LIMIT).map((s) => h('li', null, streetRow(s)))));
+    if (inView.length) body.push(h('h3', { class: 'list-heading' }, 'Displays'));
   }
 
   if (inView.length && map.getZoom() > 6) {
@@ -262,7 +335,8 @@ async function share(d) {
 function openDetail(id, { fly = true } = {}) {
   const d = state.byId.get(id);
   if (!d) return;
-  if (state.mode !== 'top' && state.mode !== 'detail') state.returnTo = null;
+  if (state.mode !== 'top' && state.mode !== 'detail' && state.mode !== 'trail') state.returnTo = null;
+  if (state.mode === 'trail') state.returnTo = 'trail';
   setMode('detail');
   setActive(id);
   history.replaceState(null, '', `/?d=${id}`);
@@ -276,17 +350,23 @@ function openDetail(id, { fly = true } = {}) {
     onclick: () => { reportBtn.hidden = true; reportSlot.replaceChildren(reportForm(d)); },
   }, icon('flag'), 'Report a problem');
 
+  const onStreet = streetOf(d.id);
+  const fromSign = state.fromSign === d.id;
   els.panelBody.replaceChildren(h('article', { class: 'detail' },
-    h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeDetail }, icon('back'), state.returnTo === 'top' ? 'Top rated' : 'All displays'),
+    h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeDetail }, icon('back'), backLabel()),
     d.photo ? photoEl(d.photo, 'preview', { alt: d.title, zoomable: true }) : null,
     h('h2', { tabindex: '-1', class: 'detail-title' }, d.title),
     h('p', { class: 'place' }, d.street ? addressText(d) : placeText(d)),
+    onStreet ? h('button', { class: 'btn btn-ghost on-street', type: 'button', onclick: () => openStreet(onStreet.id) },
+      h('span', { class: 'street-tag-bulbs', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), `On ${onStreet.name}, a light street`) : null,
     status.label ? h('p', { class: `live live--${status.state}` }, status.label) : null,
+    fromSign ? h('p', { class: 'sign-welcome' }, 'Thanks for scanning the sign. Tap the stars to rate these lights.') : null,
     ratingBlock(d),
     visitBlock(d),
     h('div', { class: 'detail-actions' },
       h('a', { class: 'btn btn-primary', href: directionsUrl(d), target: '_blank', rel: 'noopener' }, icon('car'), 'Directions'),
       h('button', { class: 'btn', type: 'button', onclick: () => share(d) }, icon('share'), 'Share')),
+    trailToggle(`d${d.id}`),
     detailSections(d, state.config.form),
     d.description ? h('section', { class: 'detail-block' }, h('h3', null, 'More info'), h('p', { class: 'desc' }, d.description)) : null,
     d.suburb && d.state ? h('p', { class: 'area-link' },
@@ -295,12 +375,26 @@ function openDetail(id, { fly = true } = {}) {
     reportSlot,
   ));
   els.panelBody.querySelector('.detail-title').focus({ preventScroll: true });
+  if (fromSign) els.panelBody.querySelector('.rating')?.scrollIntoView({ block: 'center' });
 
   if (fly) focusOn([d.lat, d.lng], Math.max(map.getZoom(), 17));
 }
 
+function backLabel() {
+  if (state.returnTo === 'top') return 'Top rated';
+  if (state.returnTo === 'trail') return 'Your trail';
+  if (typeof state.returnTo === 'string' && state.returnTo.startsWith('s')) return state.streetById.get(Number(state.returnTo.slice(1)))?.name || 'All displays';
+  return 'All displays';
+}
+
 function closeDetail() {
   if (state.returnTo === 'top') return openLeaderboard();
+  if (state.returnTo === 'trail') return openTrail();
+  if (typeof state.returnTo === 'string' && state.returnTo.startsWith('s')) {
+    const sid = Number(state.returnTo.slice(1));
+    state.returnTo = null;
+    if (state.streetById.has(sid)) return openStreet(sid);
+  }
   const id = state.activeId;
   setMode('browse');
   setActive(null);
@@ -340,6 +434,267 @@ function reportForm(d) {
   return form;
 }
 
+// ---------- Light street panel ----------
+function streetRow(s) {
+  const n = s.displayIds.length;
+  return h('button', { class: 'display-row street-row', type: 'button', onclick: () => openStreet(s.id) },
+    h('span', { class: 'street-thumb', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')),
+    h('span', { class: 'row-text' },
+      h('strong', null, s.name),
+      h('span', { class: 'place' }, [s.suburb, n ? `${n} listed ${n === 1 ? 'display' : 'displays'}` : 'Light street'].join(', '))));
+}
+
+function openStreet(id, { fly = true } = {}) {
+  const s = state.streetById.get(id);
+  if (!s) return;
+  const fromTrail = state.mode === 'trail';
+  setMode('detail');
+  setActive(null);
+  state.returnTo = fromTrail ? 'trail' : null;
+  history.replaceState(null, '', `/?s=${id}`);
+  document.title = `${s.name}, ${s.suburb} · Lights Down Under`;
+  const listed = s.displayIds.map((did) => state.byId.get(did)).filter(Boolean);
+
+  els.panelBody.replaceChildren(h('article', { class: 'detail street-detail' },
+    h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeDetail }, icon('back'), fromTrail ? 'Your trail' : 'All displays'),
+    h('div', { class: 'street-hero', 'aria-hidden': 'true' }, Array.from({ length: 14 }, () => h('i'))),
+    h('h2', { tabindex: '-1', class: 'detail-title' }, s.name),
+    h('p', { class: 'place' }, `Light street in ${s.suburb}, ${s.state}`),
+    s.note ? h('p', { class: 'street-note' }, s.note) : null,
+    h('p', { class: 'panel-sub' }, 'Lots of houses along this street are lit up. Go slowly, or park nearby and walk it.'),
+    h('div', { class: 'detail-actions' },
+      h('a', { class: 'btn btn-primary', href: directionsUrl(s), target: '_blank', rel: 'noopener' }, icon('car'), 'Directions'),
+      h('button', { class: 'btn', type: 'button', onclick: () => shareLink(`${location.origin}/?s=${s.id}`, `${s.name}, ${s.suburb}: a Christmas light street`) }, icon('share'), 'Share')),
+    trailToggle(`s${s.id}`),
+    listed.length ? h('section', { class: 'detail-block' },
+      h('h3', null, listed.length === 1 ? 'Listed on this street' : `${listed.length} displays listed on this street`),
+      h('ul', { class: 'display-list' }, listed.map((d) => h('li', null,
+        h('button', { class: 'display-row', type: 'button', onclick: () => { state.returnTo = `s${s.id}`; openDetail(d.id); } },
+          photoEl(d.photo, 'sq'),
+          h('span', { class: 'row-text' }, h('strong', null, d.title), h('span', { class: 'place' }, d.street || placeText(d))),
+          d.rating?.count ? ratingBadge(d.rating) : null))))) : null,
+    h('p', { class: 'area-link' }, h('a', { href: areaPath(s.state, s.suburb) }, `More Christmas lights in ${s.suburb}`)),
+  ));
+  els.panelBody.querySelector('.detail-title').focus({ preventScroll: true });
+
+  if (!fly) return;
+  const pts = s.lines.flat();
+  if (pts.length > 1) {
+    const pad = DESKTOP.matches
+      ? { paddingTopLeft: [els.panel.offsetLeft + els.panel.offsetWidth + 40, 60], paddingBottomRight: [60, 60] }
+      : { paddingTopLeft: [30, 30], paddingBottomRight: [30, els.panel.offsetHeight + 20] };
+    map.flyToBounds(L.latLngBounds(pts), { ...pad, maxZoom: 17, duration: REDUCED_MOTION.matches ? 0 : 0.8 });
+  } else {
+    focusOn([s.lat, s.lng], Math.max(map.getZoom(), 16));
+  }
+}
+
+async function shareLink(url, text) {
+  if (navigator.share) {
+    try { await navigator.share({ title: text, text, url }); } catch { /* cancelled */ }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Link copied');
+  } catch {
+    toast(url);
+  }
+}
+
+// ---------- Lights trail ----------
+// Pick up to MAX_STOPS displays and light streets; they're put in the shortest order and handed to a maps app.
+const TRAIL_KEY = 'ldu-trail';
+const trailLayer = L.layerGroup();
+
+function saveTrail() {
+  try { localStorage.setItem(TRAIL_KEY, state.trail.join('.')); } catch { /* private mode */ }
+}
+
+function trailStop(key) {
+  const id = Number(key.slice(1));
+  if (key[0] === 'd') {
+    const d = state.byId.get(id);
+    return d && { key, kind: 'display', id, title: d.title, place: d.street ? `${d.street}, ${d.suburb || ''}`.replace(/, $/, '') : placeText(d), lat: d.lat, lng: d.lng };
+  }
+  const s = state.streetById.get(id);
+  return s && { key, kind: 'street', id, title: s.name, place: `Light street in ${s.suburb}`, lat: s.lat, lng: s.lng };
+}
+
+/** The trail's stops that are still on the map, in the shortest order. */
+function orderedTrail() {
+  const stops = state.trail.map(trailStop).filter(Boolean);
+  return bestOrder(stops, state.trailStart).map((i) => stops[i]);
+}
+
+function toggleTrailStop(key) {
+  if (state.trail.includes(key)) {
+    state.trail = state.trail.filter((k) => k !== key);
+    toast('Taken off your trail');
+  } else if (state.trail.length >= MAX_STOPS) {
+    toast(`A trail can have up to ${MAX_STOPS} stops. Take one off first.`);
+    return false;
+  } else {
+    state.trail = [...state.trail, key];
+    toast(state.trail.length === 1 ? 'Started your lights trail. Add a few more stops.' : `Added to your trail: ${state.trail.length} stops`);
+  }
+  saveTrail();
+  return true;
+}
+
+function trailToggle(key) {
+  const btn = h('button', { class: 'btn btn-ghost trail-toggle', type: 'button' });
+  const link = h('button', { class: 'btn btn-ghost trail-see', type: 'button', onclick: openTrail });
+  const show = () => {
+    const on = state.trail.includes(key);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.replaceChildren(icon(on ? 'check' : 'plus'), on ? 'On your lights trail' : 'Add to your lights trail');
+    link.hidden = !state.trail.length;
+    link.textContent = `See your trail (${state.trail.length} ${state.trail.length === 1 ? 'stop' : 'stops'})`;
+  };
+  btn.addEventListener('click', () => { if (toggleTrailStop(key)) show(); });
+  show();
+  return h('div', { class: 'trail-actions' }, btn, link);
+}
+
+function trailBar() {
+  const n = state.trail.length;
+  return h('button', { class: 'trail-bar', type: 'button', onclick: openTrail },
+    h('span', { class: 'trail-bar-dots', 'aria-hidden': 'true' }, Array.from({ length: Math.min(n, 5) }, () => h('i'))),
+    h('span', { class: 'trail-bar-text' }, h('strong', null, 'Your lights trail'), h('span', null, `${n} ${n === 1 ? 'stop' : 'stops'}. Plan the route`)),
+    icon('back'));
+}
+
+function drawTrail(ordered) {
+  trailLayer.clearLayers();
+  if (!ordered.length) return map.removeLayer(trailLayer);
+  const pts = ordered.map((p) => [p.lat, p.lng]);
+  if (state.trailStart) pts.unshift([state.trailStart.lat, state.trailStart.lng]);
+  trailLayer.addLayer(L.polyline(pts, { className: 'trail-line', weight: 3, dashArray: '2 9', lineCap: 'round', interactive: false }));
+  ordered.forEach((p, i) => {
+    const m = L.marker([p.lat, p.lng], {
+      icon: L.divIcon({ className: 'trail-marker', html: `<span>${i + 1}</span>`, iconSize: [30, 30] }),
+      title: `Stop ${i + 1}: ${p.title}`,
+      zIndexOffset: 1000,
+    });
+    m.on('click', () => (p.kind === 'display' ? openDetail(p.id) : openStreet(p.id)));
+    trailLayer.addLayer(m);
+  });
+  trailLayer.addTo(map);
+}
+
+function fitTrail(ordered) {
+  const pts = ordered.map((p) => [p.lat, p.lng]);
+  if (state.trailStart) pts.push([state.trailStart.lat, state.trailStart.lng]);
+  if (!pts.length) return;
+  const pad = DESKTOP.matches
+    ? { paddingTopLeft: [els.panel.offsetLeft + els.panel.offsetWidth + 50, 70], paddingBottomRight: [70, 70] }
+    : { paddingTopLeft: [40, 40], paddingBottomRight: [40, els.panel.offsetHeight + 30] };
+  map.flyToBounds(L.latLngBounds(pts), { ...pad, maxZoom: 16, duration: REDUCED_MOTION.matches ? 0 : 0.8 });
+}
+
+function openTrail({ fit = true } = {}) {
+  setMode('trail');
+  setActive(null);
+  state.returnTo = null;
+  history.replaceState(null, '', state.trail.length ? `/?trail=${state.trail.join('.')}` : '/');
+  document.title = 'Your lights trail · Lights Down Under';
+  // Drop stops that have left the map (taken down, or last season's).
+  const before = state.trail.length;
+  state.trail = state.trail.filter((k) => trailStop(k));
+  if (state.trail.length !== before) saveTrail();
+  const ordered = orderedTrail();
+  drawTrail(ordered);
+
+  const heading = h('h2', { class: 'panel-title', tabindex: '-1' }, 'Your lights trail');
+  const back = h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeTrail }, icon('back'), 'Map');
+  if (!ordered.length) {
+    els.panelBody.replaceChildren(back, heading,
+      h('div', { class: 'empty' },
+        h('p', null, `Plan a night of Christmas lights. Open any display or light street and tap Add to your lights trail. Add up to ${MAX_STOPS} and we’ll work out the shortest way round.`)));
+    heading.focus({ preventScroll: true });
+    return;
+  }
+
+  const startBox = h('input', { type: 'checkbox', checked: Boolean(state.trailStart) });
+  startBox.addEventListener('change', () => {
+    if (!startBox.checked) {
+      state.trailStart = null;
+      openTrail({ fit: false });
+      return;
+    }
+    if (!navigator.geolocation) {
+      toast('Your browser can’t share your location.');
+      startBox.checked = false;
+      return;
+    }
+    startBox.disabled = true;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      state.trailStart = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      openTrail();
+    }, () => {
+      toast('Couldn’t get your location. Check location access for this site.');
+      startBox.checked = false;
+      startBox.disabled = false;
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
+  });
+
+  const total = tripKm(ordered, state.trailStart);
+  const list = h('ol', { class: 'trail-list' }, ordered.map((p, i) => {
+    const from = i ? ordered[i - 1] : state.trailStart;
+    const hop = from ? km(from, p) : null;
+    return h('li', null,
+      h('span', { class: 'trail-num', 'aria-hidden': 'true' }, String(i + 1)),
+      h('button', { class: 'trail-stop', type: 'button', onclick: () => (p.kind === 'display' ? openDetail(p.id) : openStreet(p.id)) },
+        h('strong', null, p.title),
+        h('span', null, [p.place, hop !== null ? `${hop < 1 ? `${Math.round(hop * 1000)} m` : `${hop.toFixed(1)} km`} ${i ? 'from the last stop' : 'from you'}` : ''].filter(Boolean).join('. '))),
+      h('a', { class: 'btn btn-ghost trail-go', href: IS_APPLE ? appleMapsUrl(p) : `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`, target: '_blank', rel: 'noopener', 'aria-label': `Directions to ${p.title}` }, icon('car')),
+      h('button', { class: 'btn btn-ghost trail-remove', type: 'button', 'aria-label': `Take ${p.title} off the trail`, onclick: () => { toggleTrailStop(p.key); openTrail({ fit: false }); } }, icon('close')));
+  }));
+
+  const clear = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Clear the trail');
+  let armed = false;
+  clear.addEventListener('click', () => {
+    if (!armed) {
+      armed = true;
+      clear.textContent = 'Tap again to clear it';
+      setTimeout(() => { armed = false; clear.textContent = 'Clear the trail'; }, 4000);
+      return;
+    }
+    state.trail = [];
+    state.trailStart = null;
+    saveTrail();
+    openTrail();
+  });
+
+  els.panelBody.replaceChildren(...[
+    back,
+    heading,
+    h('p', { class: 'panel-sub' }, ordered.length < 2
+      ? 'Add another display or light street and we’ll plan the shortest way round.'
+      : `In the shortest order${state.trailStart ? ' from where you are' : ''}: about ${total < 1 ? `${Math.round(total * 1000)} m` : `${total.toFixed(1)} km`} between stops in a straight line.`),
+    h('label', { class: 'trail-start' }, startBox, h('span', null, 'Start from where I am')),
+    list,
+    h('div', { class: 'detail-actions trail-open' },
+      h('a', { class: 'btn btn-primary', href: googleMapsUrl(ordered, state.trailStart), target: '_blank', rel: 'noopener' }, icon('car'), 'Open in Google Maps'),
+      h('button', { class: 'btn', type: 'button', onclick: () => shareLink(`${location.origin}/?trail=${state.trail.join('.')}`, 'My Christmas lights trail') }, icon('share'), 'Share')),
+    h('p', { class: 'trail-hint' }, IS_APPLE
+      ? 'Google Maps takes the whole trail in one go. Apple Maps only takes one stop at a time, so use the car button on each stop instead.'
+      : 'Google Maps opens with every stop in order. Or use the car button on a stop to go one at a time.'),
+    h('p', { class: 'trail-hint' }, `${state.trail.length} of ${MAX_STOPS} stops used.`),
+    clear,
+  ].filter(Boolean));
+  heading.focus({ preventScroll: true });
+  if (fit) fitTrail(ordered);
+}
+
+function closeTrail() {
+  setMode('browse');
+  history.replaceState(null, '', '/');
+  document.title = 'Lights Down Under: Christmas light displays across Australia';
+  renderBrowse();
+}
+
 // ---------- Ratings ----------
 const starWord = (n) => `${n} ${n === 1 ? 'star' : 'stars'}`;
 const ratingsWord = (n) => `${n.toLocaleString()} ${n === 1 ? 'rating' : 'ratings'}`;
@@ -371,10 +726,10 @@ function ratingBlock(d) {
   }
   function show() {
     const mine = state.myRatings[d.id] || 0;
-    summary.replaceChildren(
+    summary.replaceChildren(...[
       d.rating?.count ? h('span', { class: 'rating-stars', 'aria-hidden': 'true' },
         [1, 2, 3, 4, 5].map((n) => h('span', { class: `mini-star${d.rating.avg >= n - 0.25 ? ' is-on' : ''}` }, icon('star')))) : null,
-      ratingSummaryText(d.rating));
+      ratingSummaryText(d.rating)].filter(Boolean));
     labels.forEach((l, i) => { l.querySelector('input').checked = i + 1 === mine; });
     paint(mine);
   }
@@ -404,7 +759,10 @@ function ratingBlock(d) {
 
   show();
   // The map's display list can be a minute old; get the current numbers for this one.
-  api(`/api/displays/${d.id}`).then((fresh) => {
+  // count=1 records the view for the owner's stats (src=sign: they scanned the yard sign).
+  const src = state.fromSign === d.id ? '&src=sign' : '';
+  state.fromSign = null;
+  api(`/api/displays/${d.id}?count=1${src}`).then((fresh) => {
     if (!fresh?.rating || !summary.isConnected) return;
     d.rating = fresh.rating;
     if (typeof fresh.visits === 'number' && fresh.visits !== d.visits) {
@@ -502,14 +860,14 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
   const heading = h('h2', { class: 'panel-title', tabindex: '-1' },
     suburbFilter ? `Top rated in ${suburbFilter}` : stateFilter ? `Top rated in ${stateFilter}` : 'Top rated this Christmas');
 
-  els.panelBody.replaceChildren(
+  els.panelBody.replaceChildren(...[
     h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeLeaderboard }, icon('back'), 'Map'),
     heading,
     h('p', { class: 'panel-sub' }, 'Ranked by visitors’ stars. Displays with more ratings count for more.'),
     h('div', { class: 'top-filters' }, filter, suburbSelect),
     listSlot,
     pageLink,
-  );
+  ].filter(Boolean));
   heading.focus({ preventScroll: true });
 
   try {
@@ -1157,18 +1515,40 @@ try {
 }
 
 await loadMine();
+try { state.trail = parseTrail(localStorage.getItem(TRAIL_KEY)); } catch { state.trail = []; }
+if (state.mode === 'browse' && state.trail.length) renderBrowse();
+
 const params = new URLSearchParams(location.search);
 const deepLink = Number(params.get('d'));
+const streetLink = Number(params.get('s'));
 if (params.has('top')) openLeaderboard(String(params.get('top') || '').toUpperCase(), params.get('suburb') || '');
 if (deepLink) {
   if (state.byId.has(deepLink)) {
     const d = state.byId.get(deepLink);
+    if (params.get('src') === 'sign') state.fromSign = deepLink;
     map.setView([d.lat, d.lng], 17, { animate: false });
     openDetail(deepLink);
   } else {
     history.replaceState(null, '', '/');
     toast('That display isn’t on this season’s map');
   }
+} else if (streetLink) {
+  if (state.streetById.has(streetLink)) {
+    const s = state.streetById.get(streetLink);
+    map.setView([s.lat, s.lng], 16, { animate: false });
+    openStreet(streetLink);
+  } else {
+    history.replaceState(null, '', '/');
+    toast('That light street isn’t on this season’s map');
+  }
+} else if (params.has('trail')) {
+  const shared = parseTrail(params.get('trail')).filter((k) => trailStop(k));
+  if (shared.length && shared.join('.') !== state.trail.join('.')) {
+    state.trail = shared;
+    saveTrail();
+    toast('Here’s the lights trail that was shared with you');
+  }
+  openTrail();
 }
 
 setInterval(() => {

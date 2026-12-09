@@ -6,6 +6,7 @@ import { mountFestoon } from './lights.js';
 import { photoEl } from './photo.js';
 
 mountFestoon(document.getElementById('festoon'));
+let pageConfig = {};
 const main = document.getElementById('main');
 const toastEl = document.getElementById('toast');
 let toastTimer;
@@ -87,6 +88,7 @@ async function start() {
 }
 
 function render(form, maxUploadMb, d) {
+  pageConfig = { form, maxUploadMb };
   const isOwner = d.relationship === 'owner';
   const title = input('title', { maxlength: 80, value: d.title });
   const street = input('street', { maxlength: 120, value: d.street || '' });
@@ -221,16 +223,70 @@ function render(form, maxUploadMb, d) {
     }
   });
 
-  main.replaceChildren(
+  main.replaceChildren(...[
     h('h1', null, `Edit “${d.title}”`),
     statusLine,
+    d.status === 'approved' ? statsSection(d) : null,
+    signSection(d),
     formEl,
     h('section', { class: 'edit-section danger-zone' },
       h('h2', null, 'Remove it from the map'),
       h('p', null, 'This deletes the display and its photo. It can’t be undone.'),
       removeBtn),
-  );
+  ].filter(Boolean));
   main.querySelector('h1').focus?.({ preventScroll: true });
+}
+
+// ---------- Stats ----------
+function statsSection(d) {
+  const slot = h('div', { class: 'stats-grid', 'aria-busy': 'true' }, h('p', { class: 'meta' }, 'Loading…'));
+  api(`/api/edit/${d.id}/stats`, { headers: authHeaders() }).then((s) => {
+    const n = (x) => x.toLocaleString('en-AU');
+    const tile = (label, week, season, hint) => h('div', { class: 'stat' },
+      h('span', { class: 'stat-label' }, label),
+      h('strong', { class: 'stat-value' }, n(week)),
+      h('span', { class: 'stat-sub' }, `this week, ${n(season)} this Christmas`),
+      hint ? h('small', null, hint) : null);
+    slot.removeAttribute('aria-busy');
+    slot.replaceChildren(
+      tile('People who looked at it', s.week.views, s.season.views),
+      tile('Said they’ve been', s.week.visits, s.season.visits),
+      tile('New ratings', s.week.ratings, s.season.ratings, s.rating ? `Average ${s.rating.avg.toFixed(1)} stars` : 'No ratings yet'),
+      tile('Scanned your yard sign', s.week.scans, s.season.scans, s.season.scans ? null : 'Print one below'),
+    );
+  }).catch(() => slot.replaceChildren(h('p', { class: 'meta' }, 'Stats aren’t available right now.')));
+  return h('section', { class: 'edit-section stats' },
+    h('h2', null, 'How it’s going'),
+    h('p', { class: 'meta' }, 'Counted from the map. “This week” is the last 7 days.'),
+    slot);
+}
+
+// ---------- Yard sign ----------
+function signSection(d) {
+  return h('section', { class: 'edit-section sign-section' },
+    h('h2', null, 'Yard sign'),
+    h('p', null, 'Print a sign for your front yard. Visitors scan the code with their phone camera to rate your lights, which helps you climb the leaderboard.'),
+    d.status === 'approved' ? null : h('p', { class: 'meta' }, 'The code works once a moderator has approved your display.'),
+    h('button', { class: 'btn btn-primary', type: 'button', onclick: () => showSign(d) }, 'Make my yard sign'));
+}
+
+function showSign(d) {
+  const page = h('div', { class: 'sign-page' },
+    h('div', { class: 'sign-bulbs', 'aria-hidden': 'true' }, Array.from({ length: 11 }, () => h('i'))),
+    h('p', { class: 'sign-kicker' }, 'Enjoying the lights?'),
+    h('h2', { class: 'sign-title' }, 'Rate them!'),
+    h('img', { class: 'sign-qr', src: `/qr/${d.id}.svg`, alt: 'QR code that opens this display on Lights Down Under', width: 400, height: 400 }),
+    h('p', { class: 'sign-how' }, 'Point your phone camera here'),
+    h('p', { class: 'sign-name' }, d.title),
+    h('p', { class: 'sign-foot' }, h('strong', null, 'Lights Down Under'), ' ', h('span', null, location.host)),
+  );
+  main.replaceChildren(
+    h('div', { class: 'sign-tools' },
+      h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => render(pageConfig.form, pageConfig.maxUploadMb, d) }, 'Back to editing'),
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => window.print() }, 'Print'),
+      h('p', { class: 'meta' }, 'Prints on one A4 page. Slip it in a plastic sleeve or laminate it so the dew doesn’t get it.')),
+    page,
+  );
 }
 
 start();

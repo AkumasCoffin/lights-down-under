@@ -11,6 +11,7 @@ import { photoUrls, fileName } from '../images.js';
 import { storage } from '../storage.js';
 import { DISPLAY_TYPES, STATES, detailsFromRow } from '../fields.js';
 import { rankedDisplays, averageOf, ratingSummaries, visitCounts } from './ratings.js';
+import { listStreets } from '../streets.js';
 import { hoursText, datesText, addressText, slugify, areaPath } from '../../public/js/format.js';
 
 export const STATE_NAMES = {
@@ -176,22 +177,45 @@ function displayCard(row, { rank, rating, visits }) {
     </li>`;
 }
 
-/** Approved displays this season, grouped by suburb, for one state. */
+/** Suburbs in one state with approved displays or light streets this season. */
 function suburbsIn(state, season) {
   const rows = db.prepare(`
     SELECT suburb, COUNT(*) AS n FROM displays
     WHERE status = 'approved' AND season = ? AND state = ? AND suburb IS NOT NULL AND suburb != ''
     GROUP BY lower(suburb) ORDER BY n DESC, suburb
   `).all(season, state);
-  return rows.map((r) => ({ name: r.suburb, slug: slugify(r.suburb), count: r.n }));
+  const bySlug = new Map(rows.map((r) => [slugify(r.suburb), { name: r.suburb, slug: slugify(r.suburb), count: r.n, streets: 0 }]));
+  for (const s of listStreets(season)) {
+    if (s.state !== state) continue;
+    const slug = slugify(s.suburb);
+    if (!bySlug.has(slug)) bySlug.set(slug, { name: s.suburb, slug, count: 0, streets: 0 });
+    bySlug.get(slug).streets++;
+  }
+  return [...bySlug.values()].sort((a, b) => (b.count + b.streets) - (a.count + a.streets) || a.name.localeCompare(b.name));
 }
+
+/** "4 displays", "3 light streets", or both. */
+const areaCount = (s) => [s.count ? plural(s.count, 'display') : '', s.streets ? plural(s.streets, 'light street') : ''].filter(Boolean).join(', ');
 
 /** Finds the suburb name for a slug, this season or any earlier one (so old pages don't vanish). */
 function suburbForSlug(state, slug) {
   const names = db.prepare(`
-    SELECT DISTINCT suburb FROM displays WHERE status = 'approved' AND state = ? AND suburb IS NOT NULL ORDER BY season DESC
-  `).all(state);
+    SELECT suburb FROM (
+      SELECT suburb, season FROM displays WHERE status = 'approved' AND state = ? AND suburb IS NOT NULL
+      UNION ALL SELECT suburb, season FROM streets WHERE state = ?
+    ) ORDER BY season DESC
+  `).all(state, state);
   return names.map((r) => r.suburb).find((name) => slugify(name) === slug) || null;
+}
+
+function streetList(streets) {
+  return `<ul class="street-list">
+    ${streets.map((s) => `<li>
+      <a href="/?s=${s.id}"><strong>${esc(s.name)}</strong></a>
+      ${s.note ? `<span>${esc(s.note)}</span>` : ''}
+      ${s.displayIds.length ? `<span class="street-count">${plural(s.displayIds.length, 'display')} listed</span>` : ''}
+    </li>`).join('\n    ')}
+    </ul>`;
 }
 
 function cardsFor(rows, season, { ranked }) {
@@ -213,6 +237,7 @@ function suburbPage(state, suburb) {
     ORDER BY created_at DESC
   `).all(season, state, suburb).filter((r) => !rankedIds.has(r.id));
   const total = ranked.length + others.length;
+  const streets = listStreets(season).filter((s) => s.state === state && s.suburb.toLowerCase() === suburb.toLowerCase());
   const nearby = suburbsIn(state, season).filter((s) => s.slug !== slugify(suburb)).slice(0, 12);
   const where = `${suburb}, ${state}`;
 
@@ -225,7 +250,13 @@ function suburbPage(state, suburb) {
     <h1>Christmas lights in ${esc(suburb)}</h1>
     <p class="lede">${total
       ? `${plural(total, 'display')} in ${esc(where)} this Christmas. ${ranked.length ? 'Ranked by visitors’ star ratings.' : 'None have been rated yet, so open one and give it some stars.'}`
-      : `No displays in ${esc(where)} are on the map yet this Christmas. If your house is lit up, <a href="/">add it</a>.`}</p>
+      : streets.length
+        ? `${plural(streets.length, 'street')} in ${esc(where)} where lots of houses are lit up this Christmas. No single houses are listed yet; if yours is lit up, <a href="/">add it</a>.`
+        : `No displays in ${esc(where)} are on the map yet this Christmas. If your house is lit up, <a href="/">add it</a>.`}</p>
+    ${streets.length ? `<section aria-labelledby="streets"><h2 id="streets">Light streets</h2>
+    <p class="section-note">Streets where lots of houses are lit up. Drive or walk the whole street.</p>
+    ${streetList(streets)}
+    </section>` : ''}
     ${ranked.length ? `<section aria-labelledby="top"><h2 id="top">Top rated in ${esc(suburb)}</h2>
     <ol class="cards">
     ${cardsFor(ranked, season, { ranked: true })}
@@ -235,7 +266,7 @@ function suburbPage(state, suburb) {
     ${cardsFor(others, season, { ranked: false })}
     </ul></section>` : ''}
     ${nearby.length ? `<section aria-labelledby="nearby"><h2 id="nearby">More in ${esc(STATE_NAMES[state])}</h2>
-    <ul class="area-links">${nearby.map((s) => `<li><a href="${areaPath(state, s.name)}">${esc(s.name)}</a> <span>${s.count}</span></li>`).join('')}</ul></section>` : ''}`;
+    <ul class="area-links">${nearby.map((s) => `<li><a href="${areaPath(state, s.name)}">${esc(s.name)}</a> <span>${areaCount(s)}</span></li>`).join('')}</ul></section>` : ''}`;
   return layout({ title, description, canonical: abs(areaPath(state, suburb)), body });
 }
 
@@ -244,6 +275,7 @@ function statePage(state) {
   const name = STATE_NAMES[state];
   const suburbs = suburbsIn(state, season);
   const total = suburbs.reduce((n, s) => n + s.count, 0);
+  const streetTotal = suburbs.reduce((n, s) => n + s.streets, 0);
   const top = rankedDisplays({ state, limit: 10 }, season);
   const title = `Christmas lights in ${name.replace(/^the /, 'the ')} ${season} · Lights Down Under`;
   const description = total
@@ -252,13 +284,13 @@ function statePage(state) {
   const body = `
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Map</a></nav>
     <h1>Christmas lights in ${esc(name)}</h1>
-    <p class="lede">${total ? `${plural(total, 'display')} in ${plural(suburbs.length, 'suburb', 'suburbs and towns')} this Christmas.` : `Nothing on the map in ${esc(name)} yet this Christmas. <a href="/">Add your lights</a>.`}</p>
+    <p class="lede">${total || streetTotal ? `${[total ? plural(total, 'display') : '', streetTotal ? plural(streetTotal, 'light street') : ''].filter(Boolean).join(' and ')} in ${plural(suburbs.length, 'suburb', 'suburbs and towns')} this Christmas.` : `Nothing on the map in ${esc(name)} yet this Christmas. <a href="/">Add your lights</a>.`}</p>
     ${top.length ? `<section aria-labelledby="top"><h2 id="top">Top rated in ${esc(name)}</h2>
     <ol class="cards">
     ${cardsFor(top, season, { ranked: true })}
     </ol></section>` : ''}
     ${suburbs.length ? `<section aria-labelledby="areas"><h2 id="areas">By suburb and town</h2>
-    <ul class="area-links">${suburbs.map((s) => `<li><a href="${areaPath(state, s.name)}">${esc(s.name)}</a> <span>${s.count}</span></li>`).join('')}</ul></section>` : ''}`;
+    <ul class="area-links">${suburbs.map((s) => `<li><a href="${areaPath(state, s.name)}">${esc(s.name)}</a> <span>${areaCount(s)}</span></li>`).join('')}</ul></section>` : ''}`;
   return layout({ title, description, canonical: abs(areaPath(state)), body });
 }
 

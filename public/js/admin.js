@@ -16,6 +16,7 @@ const VIEWS = [
   { id: 'edited', label: 'Edited by owner' },
   { id: 'approved', label: 'On the map' },
   { id: 'rejected', label: 'Taken down' },
+  { id: 'streets', label: 'Light streets' },
   { id: 'settings', label: 'Accounts' },
 ];
 
@@ -127,11 +128,12 @@ function renderToolbar() {
     onchange: (e) => { state.season = Number(e.target.value); refresh(); },
   }, seasons.map((s) => h('option', { value: s, selected: s === state.season }, `Christmas ${s}${s === currentSeason ? ' (this season)' : ''}`)));
 
-  toolbar.replaceChildren(tabs, h('span', { class: 'spacer' }), state.view === 'settings' ? null : seasonSelect);
+  toolbar.replaceChildren(...[tabs, h('span', { class: 'spacer' }), state.view === 'settings' ? null : seasonSelect].filter(Boolean));
 }
 
 async function renderView() {
   if (state.view === 'settings') return renderSettings();
+  if (state.view === 'streets') return renderStreets();
   content.replaceChildren(h('p', { class: 'notice' }, 'Loading…'));
   const data = await guarded(() => api(`/api/admin/displays?view=${state.view}&season=${state.season}`));
   if (!data) return;
@@ -146,6 +148,175 @@ async function renderView() {
     return;
   }
   content.replaceChildren(h('div', { class: 'queue' }, data.displays.map(reviewCard)));
+}
+
+// ---------- Light streets ----------
+const COORDS = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)\s*$/;
+
+async function renderStreets() {
+  content.replaceChildren(h('p', { class: 'notice' }, 'Loading…'));
+  const data = await guarded(() => api(`/api/admin/streets?season=${state.season}`));
+  if (!data) return;
+  const isCurrent = data.season === data.currentSeason;
+
+  const name = h('input', { class: 'input', maxlength: 80, required: true, placeholder: 'e.g. Maple Street' });
+  const suburb = h('input', { class: 'input', maxlength: 60, required: true, placeholder: 'e.g. Greystanes' });
+  const st = h('select', { class: 'input' }, (state.form?.states || ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT']).map((x) => h('option', { value: x, selected: x === (state.lastStreetState || 'NSW') }, x)));
+  const note = h('input', { class: 'input', maxlength: 200, placeholder: 'e.g. Both sides, best from 8:30pm' });
+  const coords = h('input', { class: 'input', placeholder: '-33.8231, 150.9447', inputmode: 'decimal' });
+  const coordsField = h('label', { class: 'field', hidden: true },
+    h('span', null, 'Where is it?'),
+    h('small', null, 'OpenStreetMap doesn’t have this street, so place it yourself. In Google Maps, right-click the middle of the street and click the numbers at the top of the menu to copy them, then paste them here.'),
+    coords);
+  const notice = h('p', { class: 'notice', 'aria-live': 'polite' });
+  const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Mark this street');
+  const form = h('form', { class: 'street-form' },
+    h('div', { class: 'street-form-row' },
+      h('label', { class: 'field' }, h('span', null, 'Street'), name),
+      h('label', { class: 'field' }, h('span', null, 'Suburb or town'), suburb),
+      h('label', { class: 'field field-state' }, h('span', null, 'State'), st)),
+    h('label', { class: 'field' }, h('span', null, 'Note for visitors', h('em', { class: 'optional' }, ' optional')), note),
+    coordsField,
+    h('div', { class: 'review-actions', style: 'padding: 0' }, save),
+    notice);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    notice.className = 'notice';
+    notice.textContent = '';
+    const body = { name: name.value.trim(), suburb: suburb.value.trim(), state: st.value, note: note.value.trim() };
+    if (!coordsField.hidden && coords.value.trim()) {
+      const m = COORDS.exec(coords.value);
+      if (!m) {
+        notice.textContent = 'Paste the coordinates as two numbers, like -33.8231, 150.9447.';
+        notice.className = 'notice is-error';
+        return;
+      }
+      body.lat = Number(m[1]);
+      body.lng = Number(m[2]);
+    }
+    save.disabled = true;
+    save.textContent = 'Looking it up…';
+    try {
+      const added = await guarded(() => api('/api/admin/streets', { method: 'POST', body }));
+      if (!added) return;
+      state.lastStreetState = st.value;
+      await refresh();
+      content.querySelector('.street-form-done')?.remove();
+      content.prepend(h('p', { class: 'notice is-ok street-form-done' }, `${added.name}, ${added.suburb} is now a light street.`));
+    } catch (err) {
+      notice.textContent = err.message;
+      notice.className = 'notice is-error';
+      if (/Couldn’t find/.test(err.message)) {
+        coordsField.hidden = false;
+        notice.textContent += ' If the spelling is right, place it with coordinates below.';
+      }
+      save.disabled = false;
+      save.textContent = 'Mark this street';
+    }
+  });
+
+  const nearly = data.nearly.length ? h('section', { class: 'street-suggest' },
+    h('h3', null, 'Streets with a few listed houses'),
+    h('p', { class: 'meta' }, `Streets become light streets on their own once ${data.autoMin} displays on them are approved. These are close:`),
+    h('ul', null, data.nearly.map((n) => h('li', null,
+      `${n.name}, ${n.suburb} ${n.state}: ${n.count} displays `,
+      h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { name.value = n.name; suburb.value = n.suburb; st.value = n.state; name.focus(); } }, 'Mark it now'))))) : null;
+
+  const groups = new Map();
+  for (const s of data.streets) {
+    const k = `${s.suburb}, ${s.state}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(s);
+  }
+  const list = data.streets.length
+    ? [...groups].map(([area, streets]) => h('section', { class: 'street-group' },
+      h('h3', null, area, h('span', { class: 'meta' }, ` ${streets.length} ${streets.length === 1 ? 'street' : 'streets'}`)),
+      h('ul', { class: 'street-admin-list' }, streets.map((s) => streetItem(s, isCurrent)))))
+    : [h('p', { class: 'empty-state' }, isCurrent ? 'No light streets yet. Mark one above, or they’ll appear on their own as displays on the same street are approved.' : 'No light streets that season.')];
+
+  content.replaceChildren(...[
+    isCurrent ? h('section', { class: 'street-add' },
+      h('h2', null, 'Mark a light street'),
+      h('p', { class: 'meta' }, 'For streets where lots of houses are lit up, without listing each house. It shows on the map as a string of lights along the street, and on the suburb page.'),
+      form) : null,
+    nearly,
+    ...list,
+  ].filter(Boolean));
+}
+
+function streetItem(s, isCurrent) {
+  const li = h('li', { class: 'street-admin' });
+  const noteEl = h('span', { class: 'street-admin-note' }, s.note || 'No note');
+  const actions = h('span', { class: 'street-admin-actions' });
+  const show = () => {
+    actions.replaceChildren(...[
+      isCurrent ? h('a', { class: 'btn btn-ghost', href: `/?s=${s.id}`, target: '_blank', rel: 'noopener' }, 'See it on the map') : null,
+      h('button', { class: 'btn btn-ghost', type: 'button', onclick: editNote }, s.note ? 'Edit note' : 'Add a note'),
+      !isCurrent && s.kind === 'manual' ? h('button', { class: 'btn btn-approve', type: 'button', onclick: relist }, 'Put on this season’s map') : null,
+      s.kind === 'manual' ? removeBtn() : null].filter(Boolean));
+  };
+  function editNote() {
+    const input = h('input', { class: 'input', maxlength: 200, value: s.note });
+    const ok = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save');
+    const cancel = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { f.replaceWith(noteEl); show(); } }, 'Cancel');
+    const f = h('form', { class: 'street-note-form' }, input, ok, cancel);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      ok.disabled = true;
+      try {
+        const updated = await guarded(() => api(`/api/admin/streets/${s.id}`, { method: 'PATCH', body: { note: input.value.trim() } }));
+        if (!updated) return;
+        s.note = updated.note;
+        noteEl.textContent = s.note || 'No note';
+        f.replaceWith(noteEl);
+        show();
+      } catch (err) {
+        alertIn(li, err.message);
+        ok.disabled = false;
+      }
+    });
+    noteEl.replaceWith(f);
+    actions.replaceChildren();
+    input.focus();
+  }
+  async function relist() {
+    try {
+      await guarded(() => api(`/api/admin/streets/${s.id}`, { method: 'PATCH', body: { relist: true } }));
+      li.replaceWith(h('li', { class: 'empty-state' }, `${s.name} is on this season’s map.`));
+    } catch (err) {
+      alertIn(li, err.message);
+    }
+  }
+  function removeBtn() {
+    const b = h('button', { class: 'btn btn-ghost btn-danger-text', type: 'button' }, 'Remove');
+    let armed = false;
+    b.addEventListener('click', async () => {
+      if (!armed) {
+        armed = true;
+        b.textContent = 'Click again to remove';
+        setTimeout(() => { armed = false; b.textContent = 'Remove'; }, 4000);
+        return;
+      }
+      try {
+        await guarded(() => api(`/api/admin/streets/${s.id}`, { method: 'DELETE' }));
+        li.replaceWith(h('li', { class: 'empty-state' }, `${s.name} is no longer a light street.`));
+        refreshCounts();
+      } catch (err) {
+        alertIn(li, err.message);
+      }
+    });
+    return b;
+  }
+  li.append(
+    h('span', { class: 'street-admin-text' },
+      h('strong', null, s.name),
+      h('span', { class: 'meta' }, s.kind === 'auto'
+        ? `Found automatically: ${s.displayIds.length} listed displays`
+        : `Marked by a moderator${s.displayIds.length ? `, ${s.displayIds.length} listed ${s.displayIds.length === 1 ? 'display' : 'displays'}` : ''}${s.lines.length ? '' : '. Placed by hand'}`),
+      noteEl),
+    actions);
+  show();
+  return li;
 }
 
 // ---------- Review cards ----------

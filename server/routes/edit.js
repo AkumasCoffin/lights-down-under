@@ -7,6 +7,8 @@ import { cleanText, parseDetails, detailsFromRow, FieldError } from '../fields.j
 import { readForm } from '../multipart.js';
 import { canEmail } from '../mailer.js';
 import { EMAIL_RE, rowForToken, sendEditLink } from '../editlinks.js';
+import { ownerStats } from '../stats.js';
+import { syncAutoStreets } from '../streets.js';
 
 function ownerView(row) {
   return {
@@ -40,6 +42,11 @@ function authorised(request, reply) {
 const limit = { config: { rateLimit: { max: 60, timeWindow: '1 hour' } } };
 
 export default async function editRoutes(app) {
+  app.get('/api/edit/:id/stats', limit, async (request, reply) => {
+    const row = authorised(request, reply);
+    return row ? ownerStats(row) : reply;
+  });
+
   app.get('/api/edit/:id', limit, async (request, reply) => {
     const row = authorised(request, reply);
     return row ? ownerView(row) : reply;
@@ -93,6 +100,7 @@ export default async function editRoutes(app) {
       throw err;
     }
     if (photo && row.photo) await deletePhoto(row.photo).catch((err) => request.log.warn({ err }, 'old photo not deleted'));
+    syncAutoStreets(request.log);
     return ownerView(db.prepare('SELECT * FROM displays WHERE id = ?').get(row.id));
   });
 
@@ -101,6 +109,7 @@ export default async function editRoutes(app) {
     if (!row) return reply;
     db.prepare('DELETE FROM displays WHERE id = ?').run(row.id);
     await deletePhoto(row.photo).catch((err) => request.log.warn({ err }, 'photo not deleted'));
+    syncAutoStreets(request.log);
     return { ok: true };
   });
 

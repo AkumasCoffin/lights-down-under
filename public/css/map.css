@@ -548,3 +548,110 @@ body { overflow: hidden; }
   .topbar .discord-btn { order: 4; padding: 0 12px; }
   .topbar .discord-btn .near-me-label { display: none; }
 }
+
+/* ---------- Light streets ----------
+   A string of bulbs along the street: soft glow, a dark wire, and round dots for the bulbs. */
+.street-glow { stroke: var(--amber); stroke-opacity: 0.16; fill: none; }
+.street-wire { stroke: #06121a; stroke-opacity: 0.9; fill: none; }
+.street-bulbs { stroke-opacity: 1; fill: none; cursor: pointer; filter: drop-shadow(0 0 3px currentColor); }
+.street-bulbs.c-red { stroke: var(--red); color: var(--red); }
+.street-bulbs.c-amber { stroke: var(--amber); color: var(--amber); }
+.street-bulbs.c-green { stroke: var(--green); color: var(--green); }
+.street-bulbs.c-blue { stroke: var(--blue); color: var(--blue); }
+.street-bulbs.c-pink { stroke: var(--pink); color: var(--pink); }
+
+.street-marker { background: none; border: 0; }
+.street-tag {
+  position: absolute;
+  left: 0; top: 0;
+  transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  background: rgba(15, 34, 48, 0.92);
+  border: 1px solid rgba(255, 181, 71, 0.55);
+  color: var(--ink);
+  font-size: 0.8125rem; font-weight: 700; white-space: nowrap;
+  box-shadow: 0 0 14px rgba(255, 181, 71, 0.3);
+  cursor: pointer;
+}
+.street-marker:hover .street-tag, .street-marker:focus-visible .street-tag { border-color: var(--amber); }
+.street-tag-bulbs { display: inline-flex; gap: 3px; }
+.street-tag-bulbs i { width: 6px; height: 6px; border-radius: 50%; background: var(--red); box-shadow: 0 0 5px var(--red); }
+.street-tag-bulbs i:nth-child(2) { background: var(--amber); box-shadow: 0 0 5px var(--amber); }
+.street-tag-bulbs i:nth-child(3) { background: var(--green); box-shadow: 0 0 5px var(--green); }
+
+.list-heading { margin: 18px 0 6px; font-size: 1rem; color: var(--ink-2); }
+.street-sub { margin-top: -2px; }
+.street-thumb {
+  flex: none; width: 56px; height: 56px; border-radius: 12px;
+  display: grid; grid-template-columns: repeat(2, 8px); place-content: center; gap: 8px 12px;
+  background: linear-gradient(160deg, #10283a, #081923);
+  border: 1px solid rgba(255, 181, 71, 0.25);
+}
+.street-thumb i { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.street-thumb i:nth-child(2) { background: var(--red); box-shadow: 0 0 8px var(--red); }
+.street-thumb i:nth-child(3) { background: var(--green); box-shadow: 0 0 8px var(--green); }
+.street-thumb i:nth-child(4) { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+
+.on-street { margin: 2px 0 0 -10px; padding-inline: 10px; color: var(--amber); gap: 8px; }
+.street-hero {
+  display: flex; justify-content: space-between; align-items: center;
+  height: 46px; margin: 6px 0 14px; padding: 0 6px;
+  background: linear-gradient(transparent 21px, #06121a 21px, #06121a 23px, transparent 23px);
+}
+.street-hero i { width: 12px; height: 16px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; background: var(--c, var(--amber)); box-shadow: 0 0 12px var(--c, var(--amber)); margin-top: 18px; }
+.street-hero i:nth-child(5n + 1) { --c: var(--red); }
+.street-hero i:nth-child(5n + 2) { --c: var(--amber); }
+.street-hero i:nth-child(5n + 3) { --c: var(--green); }
+.street-hero i:nth-child(5n + 4) { --c: var(--blue); }
+.street-hero i:nth-child(5n) { --c: var(--pink); }
+.street-note { margin: 10px 0 4px; padding: 10px 14px; border-radius: 12px; background: rgba(255, 181, 71, 0.1); color: var(--ink); }
+
+/* ---------- Lights trail ---------- */
+.trail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; }
+.trail-toggle { margin-left: -10px; padding-inline: 10px; gap: 8px; }
+.trail-toggle[aria-pressed="true"] { color: var(--green); }
+.trail-toggle svg { width: 18px; height: 18px; }
+.trail-see { color: var(--amber); padding-inline: 8px; font-size: 0.9375rem; }
+
+.trail-bar {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  margin: 0 0 14px; padding: 12px 14px;
+  border: 1px solid rgba(255, 181, 71, 0.45); border-radius: 16px;
+  background: rgba(255, 181, 71, 0.1); color: var(--ink); text-align: left; cursor: pointer;
+}
+.trail-bar:hover { background: rgba(255, 181, 71, 0.16); }
+.trail-bar-text { display: grid; flex: 1; }
+.trail-bar-text span { color: var(--ink-2); font-size: 0.875rem; }
+.trail-bar svg { width: 18px; height: 18px; transform: rotate(180deg); color: var(--amber); }
+.trail-bar-dots { display: flex; gap: 4px; }
+.trail-bar-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+
+.trail-start { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; font-weight: 600; cursor: pointer; }
+.trail-start input { width: 20px; height: 20px; accent-color: var(--amber); }
+.trail-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.trail-list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.trail-num { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-weight: 800; }
+.trail-stop { flex: 1; min-width: 0; display: grid; gap: 1px; padding: 4px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.trail-stop strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trail-stop span { color: var(--ink-3); font-size: 0.8125rem; }
+.trail-stop:hover strong { color: var(--amber); }
+.trail-go, .trail-remove { flex: none; min-height: 38px; width: 38px; padding: 0; justify-content: center; }
+.trail-go svg, .trail-remove svg { width: 18px; height: 18px; }
+.trail-open { margin-top: 16px; }
+.trail-hint { color: var(--ink-3); font-size: 0.875rem; margin: 10px 0 0; }
+
+.trail-line { stroke: var(--amber); stroke-opacity: 0.85; fill: none; }
+.trail-marker { background: none; border: 0; }
+.trail-marker span {
+  display: grid; place-items: center; width: 34px; height: 34px; margin: -2px; border-radius: 50%;
+  background: #fff; color: #0f2230; font-weight: 800; font-size: 1rem;
+  border: 3px solid var(--amber); box-shadow: 0 0 0 3px rgba(15, 34, 48, 0.9), 0 0 18px rgba(255, 181, 71, 0.9); cursor: pointer;
+}
+.trail-num { background: #fff; color: #0f2230; box-shadow: 0 0 0 2px var(--amber), 0 0 10px rgba(255, 181, 71, 0.6); }
+/* While planning a trail, everything that isn't on it steps back. */
+.mode-trail .cluster-icon, .mode-trail .bulb-marker, .mode-trail .street-marker { opacity: 0.3 !important; }
+.mode-trail .street-bulbs, .mode-trail .street-glow { opacity: 0.4; }
+.mode-trail .trail-line { stroke: #fff; stroke-opacity: 0.8; }
+.sign-welcome { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: rgba(76, 208, 138, 0.14); color: var(--ink); font-weight: 600; }

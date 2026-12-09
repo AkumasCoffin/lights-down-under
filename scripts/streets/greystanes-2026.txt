@@ -1,0 +1,43 @@
+# Light streets around Greystanes and Pemulwuy, Christmas 2026.
+# Source: the street list posted in the Greystanes Pemulwuy and Surrounds community group, 2 Dec 2026.
+#
+# One street per line: Street name | note (optional)
+# [Suburb] after the name pins it to one suburb; otherwise each suburb listed below is tried in turn.
+state: NSW
+suburbs: Greystanes, Pemulwuy, Merrylands West, Girraween, Pendle Hill, South Wentworthville, Wentworthville, Prospect, Guildford West, Guildford, Merrylands, Smithfield, Toongabbie, Old Toongabbie
+
+Cumberland Road | Including the corner of Bayfield Road
+Patrick Street
+Macquarie Road | Including the corner of Bayfield Road
+Whalans Road | Including the corner of Greystanes Road, by the Ultimate Health clinic
+Old Prospect Road | Top to bottom
+Berith Road
+Maple Street
+Gregory Street
+Willow Street
+Cedar Street
+Braeside Road
+Forest Gum Street
+Darling Street | From number 26 and all the way around
+Naomi Street
+Beresford Road
+Macleay Street
+Nymboida Street
+Orange Street
+Ballina Street
+Camellia Street
+Gardenia Parade
+Azalea Street
+Hyacinth Street
+Alpha Road
+Kurrajong Road
+Acacia Place
+Veronica Place
+Gipps Road | Number 83
+Eldridge Road
+Baden Street
+Canal Road
+Hanbury Street
+Gerald Street
+Adler Parade | Both sides, and the corner of Maxine Road
+Earl Street [Merrylands] | Number 2

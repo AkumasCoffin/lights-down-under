@@ -30,14 +30,14 @@ function throttled(fn) {
 const getCache = db.prepare('SELECT value, created_at FROM geocode_cache WHERE key = ?');
 const putCache = db.prepare('INSERT OR REPLACE INTO geocode_cache (key, value, created_at) VALUES (?, ?, ?)');
 
-async function cachedFetch(key, url) {
+async function cachedFetch(key, url, timeoutMs = 8000) {
   const hit = getCache.get(key);
   if (hit && Date.now() - hit.created_at < CACHE_MS) return JSON.parse(hit.value);
 
   const json = await throttled(async () => {
     const res = await fetch(url, {
       headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'en-AU' },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) throw new Error(`Nominatim ${res.status}`);
     return res.json();
@@ -112,4 +112,49 @@ export async function reverseGeocode(lat, lng) {
     // Lookup failures shouldn't block a submission; moderators can still see the coordinates.
     return { suburb: null, state: null, postcode: null, inAu: null };
   }
+}
+
+const STATE_NAMES = Object.fromEntries(Object.entries(STATES).map(([name, code]) => [code, name]));
+const kmBetween = (a, b) => {
+  const r = Math.PI / 180;
+  const x = (b[1] - a[1]) * r * Math.cos(((a[0] + b[0]) / 2) * r);
+  const y = (b[0] - a[0]) * r;
+  return Math.hypot(x, y) * 6371;
+};
+
+/**
+ * The shape of a named street in a suburb, from OpenStreetMap. Only matches in that suburb count,
+ * so a Maple Street across town is never picked.
+ * { lines: [[[lat, lng], ...], ...], lat, lng, suburb } with lat/lng at the middle of the longest
+ * stretch, or { lines: [], lat, lng, suburb } if only a point was found, or null if it isn't there.
+ */
+export async function streetGeometry(name, suburb, state) {
+  const q = `${name}, ${suburb}, ${STATE_NAMES[state] || state}`;
+  const url = `${NOMINATIM}/search?format=jsonv2&addressdetails=1&countrycodes=au&limit=10&polygon_geojson=1&polygon_threshold=0.00002&q=${encodeURIComponent(q)}`;
+  const results = await cachedFetch(`st:${q.toLowerCase()}`, url, 20000);
+  if (!Array.isArray(results)) return null;
+  const want = suburb.trim().toLowerCase();
+  const wantName = name.trim().toLowerCase();
+  const here = results.filter((r) => (locality(r.address) || '').toLowerCase() === want && stateCode(r.address) === state);
+  const roads = here.filter((r) => r.category === 'highway' && /LineString$/.test(r.geojson?.type || '')
+    && String(r.name || r.address?.road || '').toLowerCase() === wantName);
+  if (!roads.length) {
+    const r = here.find((x) => String(x.address?.road || x.name || '').toLowerCase() === wantName);
+    if (!r) return null;
+    const lat = Number(r.lat);
+    const lng = Number(r.lon);
+    return inAustralia(lat, lng) ? { lines: [], lat, lng, suburb: locality(r.address) } : null;
+  }
+  // A street is often several OSM ways; keep the ones near the first match.
+  const first = [Number(roads[0].lat), Number(roads[0].lon)];
+  const lines = [];
+  for (const r of roads) {
+    if (kmBetween(first, [Number(r.lat), Number(r.lon)]) > 3) continue;
+    const parts = r.geojson.type === 'LineString' ? [r.geojson.coordinates] : r.geojson.coordinates;
+    for (const part of parts) lines.push(part.map(([lng, lat]) => [Math.round(lat * 1e6) / 1e6, Math.round(lng * 1e6) / 1e6]));
+  }
+  const length = (line) => line.slice(1).reduce((km, p, i) => km + kmBetween(line[i], p), 0);
+  const longest = lines.reduce((a, b) => (length(b) > length(a) ? b : a));
+  const [lat, lng] = longest[Math.floor(longest.length / 2)];
+  return inAustralia(lat, lng) ? { lines, lat, lng, suburb: locality(roads[0].address) } : null;
 }

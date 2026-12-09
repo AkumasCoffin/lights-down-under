@@ -137,3 +137,28 @@ select.input { appearance: auto; }
 .review .extras { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 0.9375rem; }
 .review .extras dt { color: var(--ink-3); }
 .review .extras dd { margin: 0; }
+
+/* ---------- Light streets ---------- */
+.street-add { max-width: 760px; margin-bottom: 28px; }
+.street-add h2 { margin: 0 0 4px; font-size: 1.35rem; }
+.street-form { display: grid; gap: 12px; margin-top: 14px; }
+.street-form-row { display: grid; grid-template-columns: 1.3fr 1fr 110px; gap: 12px; }
+@media (max-width: 640px) { .street-form-row { grid-template-columns: 1fr; } }
+.street-form-done { max-width: 760px; }
+.street-suggest { max-width: 760px; margin-bottom: 24px; padding: 14px 18px; border-radius: 14px; background: rgba(255, 181, 71, 0.08); }
+.street-suggest h3 { margin: 0; }
+.street-suggest ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.street-group { max-width: 760px; margin-top: 22px; }
+.street-group h3 { margin: 0 0 8px; }
+.street-admin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.street-admin {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 12px 14px 12px 16px; border-radius: 14px; background: rgba(255, 244, 221, 0.04);
+  border-left: 3px solid var(--amber);
+}
+.street-admin-text { display: grid; gap: 2px; min-width: 0; }
+.street-admin-note { color: var(--ink-2); font-size: 0.9375rem; }
+.street-admin-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.street-note-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.street-note-form .input { flex: 1 1 260px; }
+.btn-danger-text { color: #ff8a8d; }

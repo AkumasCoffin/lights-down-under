@@ -13,6 +13,8 @@ import adminRoutes from './routes/admin.js';
 import ratingRoutes from './routes/ratings.js';
 import pageRoutes from './routes/pages.js';
 import editRoutes from './routes/edit.js';
+import { publicStreetRoutes, adminStreetRoutes } from './routes/streets.js';
+import { syncAutoStreets } from './streets.js';
 
 function tileOrigin(url) {
   // https://tiles.stadiamaps.com/tiles/... -> https://tiles.stadiamaps.com ; {s}.host -> *.host
@@ -101,6 +103,9 @@ export async function buildApp(opts = {}) {
   await app.register(ratingRoutes);
   await app.register(pageRoutes);
   await app.register(editRoutes);
+  await app.register(publicStreetRoutes);
+  await app.register(adminStreetRoutes);
+  app.addHook('onReady', async () => syncAutoStreets(app.log));
 
   // ---- Static files ----
   await app.register(fastifyStatic, {

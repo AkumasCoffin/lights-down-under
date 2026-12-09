@@ -192,6 +192,32 @@ MAIL_FROM=Lights Down Under <lights@ldu.forcequit.xyz>
 
 Set up SPF/DKIM for the sending domain with your provider, or the emails will land in spam.
 
+## Light streets
+
+Streets where lots of houses are lit up show on the map as a string of lights along the street, and get a "Light streets" section on their suburb page.
+
+- **Automatic:** once 3 approved displays share a street (house numbers ignored, "St" = "Street"), it becomes a light street. It goes away again if they drop below 3.
+- **Marked by a moderator:** in moderation, **Light streets** → enter the street, suburb and state, and an optional note ("Both sides", "Best after 9pm"). Its shape comes from OpenStreetMap, and only a street in that exact suburb counts. If OpenStreetMap doesn't have the street, paste coordinates from Google Maps instead.
+- **A list at once:** put the streets in a text file (see `scripts/streets/greystanes-2026.txt` for the format) and run, on the server:
+
+  ```
+  cd /opt/ldu/app && runuser -u ldu -- /opt/ldu/node/bin/node scripts/add-streets.js scripts/streets/greystanes-2026.txt
+  ```
+
+  It tries each listed suburb in turn, skips streets already marked, and lists any it couldn't find. Lookups go one per second (OpenStreetMap's rule), so a list of 35 takes a minute or two.
+
+Light streets are per season, like displays; an earlier season's marked streets can be put back on the map from moderation.
+
+## Lights trail
+
+Visitors add displays and light streets (up to 10) to a trail from their panels. The trail panel puts them in the shortest order (exact, from where they are if they allow it), shows straight-line distances, and opens the whole route in Google Maps. Apple Maps links only take one stop, so each stop has its own directions button. Trails are kept on the device and can be shared as `/?trail=d12.s3.d40`.
+
+## Owner stats and yard signs
+
+The owner's edit page shows, for this week and this Christmas: how many people opened the display, said they'd been, rated it, and scanned its yard sign. Views are counted once per connection per display per day, and only daily totals are stored.
+
+**Make my yard sign** shows an A4 sign with a QR code (`/qr/<id>.svg`) to print. Scanning it opens the display with a "tap the stars" prompt and counts as a scan.
+
 ## Sharing, suburb pages and search engines
 
 - **Share previews:** `/?d=123` is served with that display's title, description and a 1200×630 JPEG of its photo (`/og/123.jpg`, made on first request and cached in `data/og/`), so links posted on Facebook show the display itself. Facebook caches previews; if one looks stale, use its [Sharing Debugger](https://developers.facebook.com/tools/debug/) to refresh it.
@@ -244,6 +270,11 @@ Turnstile is skipped when its keys aren't set. `npm run og` regenerates the link
 | POST / DELETE | `/api/displays/:id/visit` | public, 60/hour; one per visitor per display |
 | GET | `/api/reverse?lat=&lng=` | public, 30/min; street address at a point |
 | GET / POST / DELETE | `/api/edit/:id` (header `X-Edit-Token`) | owner with an edit link |
+| GET | `/api/edit/:id/stats` (header `X-Edit-Token`) | owner with an edit link |
+| GET | `/api/streets`, `/api/streets/:id` | public; light streets this season |
+| GET / POST | `/api/admin/streets` | moderators; POST `{name, suburb, state, note?, lat?, lng?}` |
+| PATCH / DELETE | `/api/admin/streets/:id` | moderators; PATCH `{note?, relist?}` |
+| GET | `/qr/:id.svg` | public; the yard sign's QR code |
 | POST | `/api/edit/resend` `{email}` | public, 4/hour |
 | POST | `/api/displays/:id/rating` `{stars: 1-5}` | public, 40/hour; one per visitor per display, can be changed |
 | GET | `/api/leaderboard?state=&suburb=` | public, top 25 this season |
