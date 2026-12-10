@@ -25,7 +25,7 @@ function adminDisplay(row, reports) {
     season: row.season,
     reportCount: row.report_count,
     editedAt: row.edited_at,
-    ownerCanEdit: Boolean(row.owner_email),
+    ownerCanEdit: Boolean(row.edit_nonce),
     createdAt: row.created_at,
     reviewedAt: row.reviewed_at,
     reviewedBy: row.reviewer_email || null,

@@ -6,7 +6,7 @@ import { savePhoto, deletePhoto, photoUrls, PhotoError } from '../images.js';
 import { cleanText, parseDetails, detailsFromRow, FieldError } from '../fields.js';
 import { readForm } from '../multipart.js';
 import { canEmail } from '../mailer.js';
-import { EMAIL_RE, rowForToken, sendEditLinkQuietly, newNonce } from '../editlinks.js';
+import { EMAIL_RE, rowForToken, sendEditLink, sendEditLinkQuietly, newNonce } from '../editlinks.js';
 import { ownerStats } from '../stats.js';
 import { syncAutoStreets } from '../streets.js';
 
@@ -22,6 +22,7 @@ function ownerView(row) {
     photo: photoUrls(row),
     suburb: row.suburb,
     state: row.state,
+    hasEmail: Boolean(row.owner_email),
     ...detailsFromRow(row),
   };
 }
@@ -110,6 +111,34 @@ export default async function editRoutes(app) {
     db.prepare('DELETE FROM displays WHERE id = ?').run(row.id);
     await deletePhoto(row.photo).catch((err) => request.log.warn({ err }, 'photo not deleted'));
     syncAutoStreets(request.log);
+    return { ok: true };
+  });
+
+  // "Email me the link", from the thank-you screen or the edit page. The token proves it's the owner;
+  // the address is kept so the "you're live" email and lost-link resends can reach them.
+  app.post('/api/edit/:id/email', {
+    config: { rateLimit: { max: 5, timeWindow: '1 hour' } },
+    schema: {
+      body: {
+        type: 'object',
+        required: ['email'],
+        additionalProperties: false,
+        properties: { email: { type: 'string', maxLength: 200 } },
+      },
+    },
+  }, async (request, reply) => {
+    const row = authorised(request, reply);
+    if (!row) return reply;
+    const email = request.body.email.trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) return reply.code(400).send({ error: 'That email address doesn’t look right.' });
+    if (!canEmail()) return reply.code(503).send({ error: 'Email isn’t available on this site right now. Copy the link instead.' });
+    db.prepare('UPDATE displays SET owner_email = ? WHERE id = ?').run(email, row.id);
+    try {
+      await sendEditLink({ ...row, owner_email: email }, 'requested');
+    } catch (err) {
+      request.log.warn({ err, displayId: row.id }, 'couldn’t send edit link');
+      return reply.code(502).send({ error: 'The email didn’t send. Copy the link instead, or try again in a minute.' });
+    }
     return { ok: true };
   });
 

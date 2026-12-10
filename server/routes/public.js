@@ -8,7 +8,7 @@ import { clientIp, clientKey } from '../util.js';
 import { readForm } from '../multipart.js';
 import { countView } from '../stats.js';
 import { canEmail } from '../mailer.js';
-import { EMAIL_RE, newNonce, sendEditLinkQuietly } from '../editlinks.js';
+import { EMAIL_RE, newNonce, sendEditLinkQuietly, editUrl } from '../editlinks.js';
 import { ratingSummaries, ratingSummary, NO_RATING, visitCounts, visitCount } from './ratings.js';
 import {
   RELATIONSHIPS, DISPLAY_TYPES, FEATURES, STATES, cleanText, parseDetails, detailsFromRow, FieldError,
@@ -130,7 +130,8 @@ export default async function publicRoutes(app) {
     if (ownerEmail && !EMAIL_RE.test(ownerEmail)) {
       return reply.code(400).send({ error: 'That email address doesn’t look right.', field: 'ownerEmail' });
     }
-    const withEmail = Boolean(ownerEmail && details.relationship === 'owner' && canEmail());
+    const isOwner = details.relationship === 'owner';
+    const withEmail = Boolean(ownerEmail && isOwner && canEmail());
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inAustralia(lat, lng)) {
       return reply.code(400).send({ error: 'Put the pin on the display’s location in Australia.', field: 'location' });
     }
@@ -164,7 +165,8 @@ export default async function publicRoutes(app) {
       season: currentSeason(),
       submitter_hash: hashIp(clientKey(request)),
       owner_email: withEmail ? ownerEmail : null,
-      edit_nonce: withEmail ? newNonce() : null,
+      // Owners get a private edit link, shown once on the thank-you screen (and emailed if they ask).
+      edit_nonce: isOwner ? newNonce() : null,
       created_at: Date.now(),
     };
     try {
@@ -172,8 +174,15 @@ export default async function publicRoutes(app) {
       const { lastInsertRowid } = db.prepare(
         `INSERT INTO displays (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
       ).run(...Object.values(row));
-      if (withEmail) sendEditLinkQuietly({ ...row, id: Number(lastInsertRowid) }, 'submitted', request.log);
-      return reply.code(201).send({ id: Number(lastInsertRowid), status: 'pending', emailed: withEmail });
+      const saved = { ...row, id: Number(lastInsertRowid) };
+      if (withEmail) sendEditLinkQuietly(saved, 'submitted', request.log);
+      return reply.code(201).send({
+        id: saved.id,
+        status: 'pending',
+        emailed: withEmail,
+        editUrl: isOwner ? editUrl(saved) : null,
+        canEmail: isOwner && canEmail(),
+      });
     } catch (err) {
       await deletePhoto(photo.id);
       throw err;

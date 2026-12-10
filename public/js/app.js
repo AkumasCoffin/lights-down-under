@@ -1124,13 +1124,6 @@ function openAdd() {
   const parking = input('parking', { maxlength: 120, placeholder: 'e.g. street parking, busy after 8pm' });
   const yearsRunning = input('yearsRunning', { type: 'number', min: 1, max: 99, inputmode: 'numeric' });
   const setupTime = input('setupTime', { maxlength: 60, placeholder: 'e.g. three weekends' });
-  const ownerEmail = input('ownerEmail', { type: 'email', maxlength: 200, autocomplete: 'email', inputmode: 'email', placeholder: 'you@example.com' });
-  const emailField = h('div', { class: 'edit-link-box' },
-    h('span', { class: 'edit-link-icon', 'aria-hidden': 'true' }, icon('mail')),
-    field('Email me a link to edit it later', ownerEmail, {
-      hint: 'So you can change your hours or photo, or take the display down. We only use it for that, and it’s never shown.',
-    }));
-  emailField.hidden = true;
   const desc = h('textarea', { class: 'input', name: 'description', maxlength: 600, rows: 4 });
 
   // Each extra is a button; pressing it opens its box. Pressing it again closes the box and clears it.
@@ -1177,7 +1170,6 @@ function openAdd() {
       h('div', { class: 'field-row' }, field('First night', startDate), field('Last night', endDate)),
       h('div', { class: 'field-row' }, field('Lights on', lightsOn), field('Lights off', lightsOff))),
     extras: h('section', { class: 'step' },
-      emailField,
       h('p', { class: 'step-note' }, 'Add any that help people plan a visit. They’re all optional.'),
       extraButtons,
       extraBoxes,
@@ -1213,7 +1205,6 @@ function openAdd() {
       x.button.hidden = !isOwner();
       if (!isOwner() && !x.field.hidden) setExtra(x, false);
     }
-    emailField.hidden = !(isOwner() && state.config.emailEnabled);
     title.placeholder = isOwner() ? 'e.g. The Reindeer Paddock' : 'e.g. Reindeer house on Smith St';
   }
   form.addEventListener('change', refreshConditional);
@@ -1392,9 +1383,6 @@ function openAdd() {
       const n = Number(yearsRunning.value);
       if (!Number.isInteger(n) || n < 1 || n > 99) return ['Years running should be a whole number, like 5.', yearsRunning];
     }
-    if (id === 'extras' && !emailField.hidden && ownerEmail.value.trim() && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(ownerEmail.value.trim())) {
-      return ['That email address doesn’t look right.', ownerEmail];
-    }
     return null;
   }
 
@@ -1476,7 +1464,6 @@ function openAdd() {
       add('yearsRunning', isOwner() ? yearsRunning.value : '');
       add('setupTime', isOwner() ? setupTime.value : '');
       add('description', desc.value);
-      add('ownerEmail', emailField.hidden ? '' : ownerEmail.value);
       add('cf-turnstile-response', token);
       fd.append('photo', await shrinkForUpload(photoInput.files[0]));
       const res = await api('/api/displays', { method: 'POST', form: fd });
@@ -1485,7 +1472,7 @@ function openAdd() {
         toast('Thanks, your display is in the queue for a moderator.');
         return;
       }
-      showSubmitted(isOwner(), res.emailed);
+      showSubmitted(isOwner(), res);
     } catch (err) {
       if (!form.isConnected) return toast(err.message);
       const target = FIELD_STEP[err.field];
@@ -1508,16 +1495,69 @@ function cancelAdd() {
   renderBrowse();
 }
 
-function showSubmitted(isOwner, emailed) {
+function showSubmitted(isOwner, res = {}) {
   clearPin();
   dropTurnstile();
   els.panel.classList.remove('is-form');
   els.panelBody.replaceChildren(h('div', { class: 'success' },
     h('h2', null, isOwner ? 'Thanks, your lights are in the queue' : 'Thanks for sharing this display'),
     h('p', null, 'A moderator will check it. Once it’s approved, it shows up on the map for everyone.'),
-    emailed ? h('p', null, 'We’ve emailed you a link to edit it later. We’ll email again when it’s live.') : null,
+    res.editUrl ? editLinkBox(res) : null,
     h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { setMode('browse'); renderBrowse(); } }, 'Back to the map'),
   ));
+}
+
+/** The owner's private edit link: copy it, or have it emailed. */
+function editLinkBox({ id, editUrl, canEmail }) {
+  const link = h('input', { class: 'input edit-link-url', type: 'text', readonly: true, value: editUrl, 'aria-label': 'Your edit link' });
+  link.addEventListener('focus', () => link.select());
+  const copyBtn = h('button', { class: 'btn', type: 'button' }, icon('copy'), 'Copy link');
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(editUrl);
+      toast('Edit link copied');
+    } catch {
+      link.focus();
+      toast('Press Ctrl+C (or hold and choose Copy) to copy the link');
+    }
+  });
+
+  let emailPart = null;
+  if (canEmail) {
+    const email = h('input', { class: 'input', type: 'email', name: 'email', maxlength: 200, autocomplete: 'email', inputmode: 'email', placeholder: 'you@example.com', required: true, 'aria-label': 'Your email' });
+    const sendBtn = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('mail'), 'Email me the link');
+    const status = h('p', { class: 'notice', 'aria-live': 'polite' });
+    emailPart = h('form', { class: 'edit-link-email', novalidate: true }, h('div', { class: 'edit-link-row' }, email, sendBtn), status);
+    emailPart.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const value = email.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(value)) {
+        status.className = 'notice is-error';
+        status.textContent = 'That email address doesn’t look right.';
+        email.focus();
+        return;
+      }
+      sendBtn.disabled = true;
+      try {
+        const token = new URLSearchParams(new URL(editUrl).hash.slice(1)).get('t');
+        await api(`/api/edit/${id}/email`, { method: 'POST', body: { email: value }, headers: { 'X-Edit-Token': token } });
+        status.className = 'notice is-ok';
+        status.textContent = `Sent to ${value}. We’ll also email you when it’s on the map.`;
+      } catch (err) {
+        status.className = 'notice is-error';
+        status.textContent = err.message;
+        sendBtn.disabled = false;
+      }
+    });
+  }
+
+  return h('section', { class: 'edit-link-box' },
+    h('span', { class: 'edit-link-icon', 'aria-hidden': 'true' }, icon('mail')),
+    h('div', { class: 'edit-link-body' },
+      h('h3', null, 'Your edit link'),
+      h('p', null, 'Use it to change your hours, dates or photo, or take the display down. Keep it private: anyone with it can edit your display.'),
+      h('div', { class: 'edit-link-row' }, link, copyBtn),
+      emailPart));
 }
 
 els.addBtn.addEventListener('click', openAdd);

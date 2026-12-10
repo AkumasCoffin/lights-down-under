@@ -28,12 +28,20 @@ input[type="date"].input, input[type="time"].input { color-scheme: dark; }
 .choice-text small { color: var(--ink-2); font-size: 0.875rem; }
 
 /* "A few extras": icon buttons that open their box */
+/* The owner's edit link, after submitting */
 .edit-link-box {
-  display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start;
-  padding: 14px; border-radius: var(--radius-control);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start;
+  margin: 4px 0 16px; padding: 14px; border-radius: var(--radius-control); text-align: left;
   background: rgba(255, 181, 71, 0.08); border: 1px solid rgba(255, 181, 71, 0.35);
 }
-.edit-link-box[hidden] { display: none; }
+.edit-link-body { display: grid; gap: 10px; min-width: 0; }
+.edit-link-body h3 { margin: 0; font-size: 1rem; }
+.edit-link-body p { margin: 0; color: var(--ink-2); }
+.edit-link-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.edit-link-row .input { flex: 1 1 180px; min-width: 0; }
+.edit-link-url { font-size: 0.875rem; color: var(--ink-2); }
+.edit-link-email { display: grid; gap: 8px; }
+.edit-link-email .notice:empty { display: none; }
 .edit-link-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 181, 71, 0.16); color: var(--amber); }
 .edit-link-icon svg { width: 20px; height: 20px; }
 .extra-toggles { display: flex; flex-wrap: wrap; gap: 8px; }

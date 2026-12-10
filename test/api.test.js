@@ -380,6 +380,42 @@ test('state and suburb pages list displays, ranked', async () => {
   assert.match(sitemap.body, /<loc>https:\/\/ldu.example\/nsw\/tamworth<\/loc>/);
 });
 
+test('owners see their edit link after submitting and can have it emailed', async () => {
+  const { setTransport } = await import('../server/mailer.js');
+  const sent = [];
+  setTransport({ sendMail: async (msg) => { sent.push(msg); } });
+  try {
+    const body = multipart({ ...DETAILS, title: 'Link on screen', lat: '-31.0911', lng: '150.9301' },
+      { name: 'a.jpg', type: 'image/jpeg', data: jpeg });
+    const res = await app.inject({ method: 'POST', url: '/api/displays', ...body });
+    assert.equal(res.statusCode, 201, res.body);
+    const { id, editUrl, emailed, canEmail } = res.json();
+    assert.equal(emailed, false);
+    assert.equal(canEmail, true);
+    const token = /\/edit\/#d=(\d+)&t=([\w-]{32})$/.exec(editUrl)?.[2];
+    assert.ok(token, 'edit link returned');
+    const view = await app.inject({ url: `/api/edit/${id}`, headers: { 'x-edit-token': token } });
+    assert.equal(view.json().hasEmail, false);
+
+    const email = (to, t = token) => app.inject({ method: 'POST', url: `/api/edit/${id}/email`, payload: { email: to }, headers: { origin: ORIGIN, 'x-edit-token': t } });
+    assert.equal((await email('owner2@example.com', 'x'.repeat(32))).statusCode, 403, 'needs the token');
+    assert.equal((await email('not an email')).statusCode, 400);
+    const ok = await email('Owner2@Example.com');
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, 'owner2@example.com');
+    assert.ok(sent[0].text.includes(editUrl), 'emails the same link');
+    assert.equal(db.prepare('SELECT owner_email FROM displays WHERE id = ?').get(id).owner_email, 'owner2@example.com');
+
+    const visitor = multipart({ ...DETAILS, relationship: 'visitor', title: 'Spotted house', lat: '-31.0921', lng: '150.9311' },
+      { name: 'a.jpg', type: 'image/jpeg', data: jpeg });
+    const v = await app.inject({ method: 'POST', url: '/api/displays', ...visitor });
+    assert.equal(v.json().editUrl, null, 'visitors get no edit link');
+  } finally {
+    setTransport(null);
+  }
+});
+
 test('owners get an edit link by email and can edit with it', async () => {
   const { setTransport } = await import('../server/mailer.js');
   const sent = [];

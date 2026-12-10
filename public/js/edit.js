@@ -84,10 +84,10 @@ async function start() {
     if (err.status === 403) sessionStorage.removeItem(KEY);
     return showResend(err.message);
   }
-  render(config.form, config.maxUploadMb, d);
+  render(config.form, config.maxUploadMb, d, config.emailEnabled);
 }
 
-function render(form, maxUploadMb, d) {
+function render(form, maxUploadMb, d, emailEnabled) {
   pageConfig = { form, maxUploadMb };
   const isOwner = d.relationship === 'owner';
   const title = input('title', { maxlength: 80, value: d.title });
@@ -227,6 +227,7 @@ function render(form, maxUploadMb, d) {
     h('h1', null, `Edit “${d.title}”`),
     statusLine,
     d.status === 'approved' ? statsSection(d) : null,
+    emailEnabled && !d.hasEmail ? emailSection(d) : null,
     signSection(d),
     formEl,
     h('section', { class: 'edit-section danger-zone' },
@@ -259,6 +260,38 @@ function statsSection(d) {
     h('h2', null, 'How it’s going'),
     h('p', { class: 'meta' }, 'Counted from the map. “This week” is the last 7 days.'),
     slot);
+}
+
+// ---------- Email the link ----------
+// For owners who only copied the link: once it's emailed, they can't lose it, and we can say when it's live.
+function emailSection(d) {
+  const email = input('email', { type: 'email', maxlength: 200, autocomplete: 'email', inputmode: 'email', placeholder: 'you@example.com', 'aria-label': 'Your email' });
+  const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Email me the link');
+  const status = h('p', { class: 'notice', 'aria-live': 'polite' });
+  const form = h('form', { class: 'edit-link-email', novalidate: true }, h('div', { class: 'edit-link-row' }, email, btn), status);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const value = email.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(value)) {
+      status.className = 'notice is-error';
+      status.textContent = 'That email address doesn’t look right.';
+      email.focus();
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await api(`/api/edit/${d.id}/email`, { method: 'POST', body: { email: value }, headers: authHeaders() });
+      form.replaceWith(h('p', { class: 'notice is-ok' }, `Sent to ${value}. Keep that email, it’s your way back in.`));
+    } catch (err) {
+      status.className = 'notice is-error';
+      status.textContent = err.message;
+      btn.disabled = false;
+    }
+  });
+  return h('section', { class: 'edit-section' },
+    h('h2', null, 'Don’t lose this page'),
+    h('p', null, 'Email yourself the link so you can come back and edit any time. We’ll also let you know when it’s on the map.'),
+    form);
 }
 
 // ---------- Yard sign ----------

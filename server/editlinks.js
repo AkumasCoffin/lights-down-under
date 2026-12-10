@@ -47,6 +47,14 @@ const MESSAGES = {
       'Need to change your hours, dates or photo? Use the button below.',
     ],
   }),
+  requested: (row) => ({
+    subject: `Edit link for "${row.title}"`,
+    heading: 'Here’s your edit link',
+    paragraphs: [
+      `You asked us to email the edit link for "${row.title}". Keep this email: the button below lets you change your hours, dates, photo and details any time, or take the display down.`,
+      'If that wasn’t you, you can ignore this email.',
+    ],
+  }),
   resend: (row) => ({
     subject: `Edit link for "${row.title}"`,
     heading: 'Here’s your edit link',
