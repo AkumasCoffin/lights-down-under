@@ -622,3 +622,12 @@ test('rate-limited requests explain themselves', async () => {
   assert.equal(res.statusCode, 429);
   assert.match(res.json().error, /Too many attempts/);
 });
+
+test('the Santa Tracker is served at /santa, and /santa/ redirects there', async () => {
+  const page = await app.inject({ url: '/santa' });
+  assert.equal(page.statusCode, 200);
+  assert.match(page.body, /Santa Tracker/);
+  const slash = await app.inject({ url: '/santa/?demo' });
+  assert.equal(slash.statusCode, 301);
+  assert.equal(slash.headers.location, '/santa?demo');
+});

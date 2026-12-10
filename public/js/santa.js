@@ -1,4 +1,4 @@
-// A small "Track Santa" link on the lights map through December. The tracker itself is /santa/.
+// A small "Track Santa" link on the lights map through December. The tracker itself is /santa.
 import { h } from './dom.js';
 import { buildJourney } from './santa-route.js';
 
@@ -15,7 +15,7 @@ export function santaLink(now = new Date()) {
   const pill = h('div', { class: 'santa-pill' },
     h('span', { class: 'santa-pill-icon', 'aria-hidden': 'true' }),
     h('span', { class: 'santa-text' }, flying ? 'Santa is flying right now!' : done ? 'Santa has been!' : 'Santa takes off on Christmas Eve.'),
-    h('a', { class: 'btn santa-follow', href: '/santa/' }, flying ? 'Track Santa' : 'Santa Tracker'),
+    h('a', { class: 'btn santa-follow', href: '/santa' }, flying ? 'Track Santa' : 'Santa Tracker'),
     close);
   pill.querySelector('.santa-pill-icon').innerHTML = SLEIGH_ICON;
   close.addEventListener('click', () => {
