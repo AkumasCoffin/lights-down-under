@@ -333,6 +333,15 @@ export default async function pageRoutes(app) {
   app.get('/santa/', async (request, reply) => reply.redirect(`/santa${request.url.slice('/santa/'.length)}`, 301));
   app.get('/santa/index.html', async (request, reply) => reply.redirect('/santa', 301));
 
+  // Present Drop, the Christmas game, lives at /game (its page is public/game/index.html).
+  let gameHtml;
+  app.get('/game', async (request, reply) => {
+    if (!gameHtml || !config.isProd) gameHtml = await fs.readFile(path.join(root, 'public', 'game', 'index.html'), 'utf8');
+    return reply.type('text/html; charset=utf-8').header('Cache-Control', HTML_CACHE).send(gameHtml);
+  });
+  app.get('/game/', async (request, reply) => reply.redirect('/game', 301));
+  app.get('/game/index.html', async (request, reply) => reply.redirect('/game', 301));
+
   app.get('/og/:file', async (request, reply) => {
     const id = Number(/^(\d+)\.jpg$/.exec(request.params.file)?.[1]);
     const row = id && db.prepare(`SELECT id, photo FROM displays WHERE id = ? AND status = 'approved'`).get(id);
@@ -363,7 +372,7 @@ export default async function pageRoutes(app) {
 
   app.get('/sitemap.xml', async (request, reply) => {
     const season = currentSeason();
-    const urls = [abs('/'), abs('/santa'), abs('/terms'), abs('/privacy')];
+    const urls = [abs('/'), abs('/santa'), abs('/game'), abs('/terms'), abs('/privacy')];
     for (const state of STATES) {
       const suburbs = suburbsIn(state, season);
       if (!suburbs.length) continue;

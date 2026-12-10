@@ -16,9 +16,12 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 for (const el of document.querySelectorAll('[data-art]')) el.innerHTML = art[el.dataset.art];
 
-// ---------- The clock (real, or a sped-up demo) ----------
-const DEMO = new URLSearchParams(location.search).has('demo');
+// ---------- The clock (real, or a sped-up practice run) ----------
+// Until Santa actually takes off, the page plays the practice run by itself; a button swaps
+// between that and the real tracker. ?demo always starts with the practice run.
+const ASKED_DEMO = new URLSearchParams(location.search).has('demo');
 const DEMO_MS = 4 * 60_000;
+let DEMO = false;
 let journey = buildJourney(new Date().getFullYear());
 let clock = () => Date.now();
 
@@ -127,13 +130,14 @@ function frame() {
   current = s;
   // A dashed line from the sleigh to where he's going next.
   $('routeNext').setAttribute('d', s.phase === 'flying' && s.next ? routePath([s, s.next]) : '');
-  const { x, y } = project(s.lat, s.lng);
+  // Before take-off and after landing, he's parked next to the workshop.
+  const { x, y } = s.phase === 'flying' ? project(s.lat, s.lng) : project(77.5, 185);
   const px = (x / WIDTH) * size.w;
   const py = (y / HEIGHT) * size.h;
   sleighEl.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
   sleighEl.classList.toggle('is-west', s.east === false || s.phase !== 'flying');
   sleighEl.classList.toggle('is-home', s.phase !== 'flying');
-  if (!REDUCED || !DEMO) requestAnimationFrame(frame);
+  if (!REDUCED) requestAnimationFrame(frame);
 }
 
 // ---------- Everything else, a few times a second ----------
@@ -193,6 +197,13 @@ function update() {
     if (s.next) stats.push(['Next stop', placeOf(s.next), `in ${inWords(s.next.at - now)}`]);
     stats.push(['Stops made', `${s.done} of ${journey.stops.length}`]);
   }
+  // During a practice run, the hero still counts down to the real take-off.
+  if (DEMO) {
+    const real = Date.now();
+    countdown = real < journey.takeoff
+      ? `This is a practice run. The real take-off is in ${inWords(journey.takeoff - real)}.`
+      : real < journey.landing ? 'This is a practice run. Santa is really flying right now!' : 'This is a practice run of Santa’s night.';
+  }
   // Only touch the page when something visible changed.
   const key = JSON.stringify([status, countdown, stats]);
   if (key !== lastStats) {
@@ -209,7 +220,7 @@ function yourTime() {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let at;
   try { at = christmasMidnight(tz, journey.year); } catch { return; }
-  const now = clock();
+  const now = Date.now();
   $('yourTime').textContent = at > now
     ? `In your timezone (${tz.replace(/_/g, ' ')}) he arrives around midnight, which is in ${inWords(at - now)}. Be asleep by then!`
     : `He’s already been to your timezone (${tz.replace(/_/g, ' ')}). Check under the tree!`;
@@ -269,6 +280,40 @@ function snow() {
   }());
 }
 
+// ---------- Practice run or the real thing ----------
+function clearLog() {
+  $('log').replaceChildren(h('li', { class: 'log-empty' }, 'Nothing yet. He’s still at the workshop.'));
+}
+function setMode(demo) {
+  DEMO = demo;
+  if (demo) {
+    const from = journey.takeoff - 3 * 60_000;
+    const span = journey.landing + 10 * 60_000 - from;
+    const began = Date.now();
+    clock = () => from + (((Date.now() - began) % DEMO_MS) / DEMO_MS) * span;
+    $('demoBadge').textContent = `Practice run: the whole night, ${Math.round(span / DEMO_MS)} times faster`;
+  } else {
+    clock = () => Date.now();
+  }
+  $('demoBadge').hidden = !demo;
+  const btn = $('modeBtn');
+  btn.textContent = demo ? 'Show the real tracker' : 'Watch a practice run';
+  btn.setAttribute('aria-pressed', String(demo));
+  // Start fresh: presents, trail, log and night all follow the new clock.
+  current = santaAt(journey, clock());
+  lastDone = -1;
+  lastNight = -Infinity;
+  lastStats = '';
+  clearLog();
+  update();
+  lastDone = current.done;
+  if (!demo && ASKED_DEMO) {
+    const url = new URL(location.href);
+    url.searchParams.delete('demo');
+    history.replaceState(null, '', url);
+  }
+}
+
 // ---------- Start ----------
 async function start() {
   const [data] = await Promise.all([
@@ -276,26 +321,17 @@ async function start() {
     drawWorld($('worldSvg')),
   ]);
   journey = buildJourney(new Date().getFullYear(), data.displays || []);
-  if (DEMO) {
-    const from = journey.takeoff - 3 * 60_000;
-    const span = journey.landing + 10 * 60_000 - from;
-    const began = Date.now();
-    clock = () => from + (((Date.now() - began) % DEMO_MS) / DEMO_MS) * span;
-    $('demoBadge').hidden = false;
-    $('demoBadge').textContent = `Demo: the whole night, ${Math.round(span / DEMO_MS)} times faster`;
-  }
   decorate();
   drawStops();
-  current = santaAt(journey, clock());
-  update();
-  lastDone = current.done; // start the log from wherever he is now
-  requestAnimationFrame(frame);
-  if (REDUCED && DEMO) setInterval(frame, 500);
+  const live = santaAt(journey, Date.now()).phase === 'flying';
+  setMode(ASKED_DEMO || !live);
+  $('modeBtn').addEventListener('click', () => setMode(!DEMO));
+  if (REDUCED) setInterval(frame, 1000); else requestAnimationFrame(frame);
   setInterval(() => {
     const before = lastDone;
     update();
-    if (DEMO && lastDone < before) $('log').replaceChildren(h('li', { class: 'log-empty' }, 'Nothing yet. He’s still at the workshop.'));
-  }, DEMO ? 250 : 1000);
+    if (DEMO && lastDone < before) clearLog();
+  }, 250);
   yourTime();
   setInterval(yourTime, 30_000);
 }
