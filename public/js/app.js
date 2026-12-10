@@ -1217,7 +1217,12 @@ function openAdd() {
     Object.values(sections), notice,
     h('div', { class: 'form-actions' }, backBtn, nextBtn, cancelBtn));
 
-  els.panelBody.replaceChildren(h('div', { class: 'wizard page-wrap' }, progress, stepLabel, heading, form));
+  // Beside the form on wide screens: the display as it'll look on the map, filled in as they go.
+  const previewBody = h('article', { class: 'detail add-preview-card' });
+  const preview = h('aside', { class: 'add-preview', 'aria-label': 'Preview of your display' },
+    h('p', { class: 'add-preview-label' }, 'How it’ll look on the map'), previewBody);
+  els.panelBody.replaceChildren(h('div', { class: 'add-layout' },
+    h('div', { class: 'wizard' }, progress, stepLabel, heading, form), preview));
 
   // ----- Behaviour
   const value = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || '';
@@ -1234,6 +1239,36 @@ function openAdd() {
   }
   form.addEventListener('change', refreshConditional);
 
+  function renderPreview() {
+    const checked = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || '';
+    const d = {
+      relationship: checked('relationship'),
+      displayType: checked('displayType'),
+      features: [...form.querySelectorAll('input[name="features"]:checked')].map((c) => c.value),
+      radioFreq: radioField.hidden ? '' : radioFreq.value.trim(),
+      startDate: startDate.value, endDate: endDate.value, lightsOn: lightsOn.value, lightsOff: lightsOff.value,
+      theme: theme.value.trim(), favouriteDetail: favourite.value.trim(), accessibility: accessibility.value.trim(),
+      parking: parking.value.trim(), setupTime: isOwner() ? setupTime.value.trim() : '',
+      yearsRunning: isOwner() && Number(yearsRunning.value) > 0 ? Number(yearsRunning.value) : null,
+    };
+    const place = [suburb.value.trim(), stateSel.value].filter(Boolean).join(', ');
+    previewBody.replaceChildren(...[
+      previewUrl
+        ? h('div', { class: 'photo photo--preview is-loaded' }, h('img', { src: previewUrl, alt: '' }))
+        : h('div', { class: 'add-preview-photo' },
+          h('div', { class: 'street-hero', 'aria-hidden': 'true' }, Array.from({ length: 9 }, () => h('i'))),
+          h('span', null, 'Your photo goes here')),
+      h('h2', { class: 'detail-title' }, title.value.trim() || 'Your display’s name'),
+      h('p', { class: 'place' }, place || 'Suburb, state'),
+      ...detailSections(d, cfg),
+      desc.value.trim() ? h('section', { class: 'detail-block' }, h('h3', null, 'More info'), h('p', { class: 'desc' }, desc.value.trim())) : null,
+    ].filter(Boolean));
+  }
+  let previewFrame = 0;
+  const queuePreview = () => { if (!previewFrame) previewFrame = requestAnimationFrame(() => { previewFrame = 0; renderPreview(); }); };
+  form.addEventListener('input', queuePreview);
+  form.addEventListener('change', queuePreview);
+
   let previewUrl;
   photoInput.addEventListener('change', () => {
     const file = photoInput.files[0];
@@ -1243,6 +1278,7 @@ function openAdd() {
     drop.replaceChildren(
       h('span', null, h('img', { src: previewUrl, alt: 'Chosen photo' }), h('span', { class: 'change' }, 'Choose a different photo')),
       photoInput);
+    queuePreview();
   });
 
   function setNotice(msg, focusEl) {
@@ -1513,6 +1549,7 @@ function openAdd() {
   });
 
   showStep(0, { focus: false });
+  renderPreview();
   title.focus({ preventScroll: true });
 }
 
