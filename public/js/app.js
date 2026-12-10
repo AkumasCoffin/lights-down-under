@@ -1125,15 +1125,39 @@ function openAdd() {
   const yearsRunning = input('yearsRunning', { type: 'number', min: 1, max: 99, inputmode: 'numeric' });
   const setupTime = input('setupTime', { maxlength: 60, placeholder: 'e.g. three weekends' });
   const ownerEmail = input('ownerEmail', { type: 'email', maxlength: 200, autocomplete: 'email', inputmode: 'email', placeholder: 'you@example.com' });
-  const emailField = field('Email me a link to edit it later', ownerEmail, {
-    optional: true,
-    hint: 'So you can change your hours or photo, or take the display down. We only use it for that, and it’s never shown.',
-  });
+  const emailField = h('div', { class: 'edit-link-box' },
+    h('span', { class: 'edit-link-icon', 'aria-hidden': 'true' }, icon('mail')),
+    field('Email me a link to edit it later', ownerEmail, {
+      hint: 'So you can change your hours or photo, or take the display down. We only use it for that, and it’s never shown.',
+    }));
   emailField.hidden = true;
-  const ownerExtras = h('div', { class: 'field-row' },
-    field('Years running', yearsRunning, { optional: true }),
-    field('Setup time', setupTime, { optional: true }));
   const desc = h('textarea', { class: 'input', name: 'description', maxlength: 600, rows: 4 });
+
+  // Each extra is a button; pressing it opens its box. Pressing it again closes the box and clears it.
+  const EXTRAS = [
+    { label: 'Theme', icon: 'palette', control: theme },
+    { label: 'Favourite detail', icon: 'star', control: favourite, hint: 'The thing people shouldn’t miss' },
+    { label: 'Accessibility', icon: 'access', control: accessibility },
+    { label: 'Parking', icon: 'parking', control: parking },
+    { label: 'Years running', icon: 'calendar', control: yearsRunning, owner: true },
+    { label: 'Setup time', icon: 'clock', control: setupTime, owner: true },
+    { label: 'Anything else', icon: 'note', control: desc, fieldLabel: 'Anything else visitors should know?' },
+  ];
+  const extraBoxes = h('div', { class: 'extra-boxes' });
+  for (const x of EXTRAS) {
+    x.field = field(x.fieldLabel || x.label, x.control, { hint: x.hint });
+    x.field.hidden = true;
+    x.button = h('button', { class: 'extra-toggle', type: 'button', 'aria-pressed': 'false' },
+      icon(x.icon), h('span', null, x.label));
+    x.button.addEventListener('click', () => setExtra(x, x.field.hidden));
+    extraBoxes.append(x.field);
+  }
+  const extraButtons = h('div', { class: 'extra-toggles' }, EXTRAS.map((x) => x.button));
+  function setExtra(x, open, { focus = true } = {}) {
+    x.field.hidden = !open;
+    x.button.setAttribute('aria-pressed', String(open));
+    if (open) { if (focus) x.control.focus(); } else x.control.value = '';
+  }
   const turnstileSlot = h('div', { class: 'turnstile' });
 
   const sections = {
@@ -1153,14 +1177,10 @@ function openAdd() {
       h('div', { class: 'field-row' }, field('First night', startDate), field('Last night', endDate)),
       h('div', { class: 'field-row' }, field('Lights on', lightsOn), field('Lights off', lightsOff))),
     extras: h('section', { class: 'step' },
-      h('p', { class: 'step-note' }, 'All optional, but they help people plan a visit.'),
-      field('Theme', theme, { optional: true }),
-      field('Favourite detail', favourite, { optional: true, hint: 'The thing people shouldn’t miss' }),
-      field('Accessibility', accessibility, { optional: true }),
-      field('Parking', parking, { optional: true }),
-      ownerExtras,
       emailField,
-      field('Anything else visitors should know?', desc, { optional: true }),
+      h('p', { class: 'step-note' }, 'Add any that help people plan a visit. They’re all optional.'),
+      extraButtons,
+      extraBoxes,
       turnstileSlot,
       h('p', { class: 'legal-note' }, 'By submitting, you agree to the ',
         h('a', { href: '/terms', target: '_blank' }, 'terms of use'), ' and confirm you can share this photo. The ',
@@ -1189,7 +1209,10 @@ function openAdd() {
 
   function refreshConditional() {
     radioField.hidden = !wantsRadio();
-    ownerExtras.hidden = !isOwner();
+    for (const x of EXTRAS.filter((e) => e.owner)) {
+      x.button.hidden = !isOwner();
+      if (!isOwner() && !x.field.hidden) setExtra(x, false);
+    }
     emailField.hidden = !(isOwner() && state.config.emailEnabled);
     title.placeholder = isOwner() ? 'e.g. The Reindeer Paddock' : 'e.g. Reindeer house on Smith St';
   }
