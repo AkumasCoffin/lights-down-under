@@ -323,8 +323,21 @@ body { overflow: hidden; }
 .empty p + p { margin-top: 10px; }
 .empty .btn { margin-top: 14px; }
 
-.panel-legal { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 0.875rem; }
+/* Panel footer, while browsing: the add button (desktop) and the legal links, pinned to the bottom. */
+.panel-foot { flex: none; display: grid; gap: 10px; padding: 14px 20px 16px; border-top: 1px solid var(--line); }
+.stage:not(.mode-browse) .panel-foot { display: none; }
+.panel-add { width: 100%; }
+.panel-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 0; font-size: 0.8125rem; }
 .panel-legal a { color: var(--ink-3); }
+@media (min-width: 860px) {
+  /* The panel's own button replaces the floating one on desktop. */
+  .add-btn { display: none; }
+  .stage.mode-browse .empty .btn-primary { display: none; }
+}
+@media (max-width: 859.98px) {
+  .panel-add { display: none; }
+  .panel-foot { padding: 8px 16px 10px; }
+}
 .legal-note a { color: var(--ink-2); text-decoration: underline; }
 .panel-legal a:hover, .legal-note a:hover { color: var(--ink-2); }
 .legal-note { color: var(--ink-3); font-size: 0.875rem; line-height: 1.5; margin-top: 14px; }
@@ -675,7 +688,7 @@ body { overflow: hidden; }
 @media (min-width: 1100px) {
   .is-page .add-layout {
     max-width: none; margin: 0;
-    display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    display: grid; grid-template-columns: minmax(0, 680px) minmax(0, 1fr);
     gap: clamp(40px, 5vw, 80px); align-items: start;
   }
   .is-page .add-preview { padding-right: 8px; }
@@ -696,6 +709,11 @@ body { overflow: hidden; }
 }
 .add-preview-photo .street-hero { margin: 0; width: 72%; align-self: end; }
 .add-preview-photo > span { align-self: start; }
+.is-page .wizard { font-size: 1.0625rem; }
+.is-page .wizard .input { min-height: 50px; padding: 0.7rem 0.9rem; font-size: 1.0625rem; }
+.is-page .wizard .choice { padding: 16px 18px; }
+.is-page .wizard .choice-text small, .is-page .wizard .field small { font-size: 0.9375rem; }
+.is-page .wizard .form-actions .btn { min-height: 52px; }
 .is-page .wizard .panel-title, .is-page .success h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); }
 @media (min-width: 860px) {
   .panel { transition: width 0.28s ease; }

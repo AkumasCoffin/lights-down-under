@@ -267,6 +267,7 @@ async function loadDisplays() {
     api('/api/streets').catch(() => ({ streets: state.streets })),
   ]);
   state.displays = data.displays;
+  state.loaded = true;
   state.byId = new Map(data.displays.map((d) => [d.id, d]));
   state.streets = streets.streets;
   state.streetById = new Map(state.streets.map((s) => [s.id, s]));
@@ -317,7 +318,9 @@ function renderBrowse() {
 
   const body = [];
   if (state.trail.length) body.push(trailBar());
-  if (total === 0 && !state.streets.length) {
+  if (!state.loaded) {
+    body.push(h('h2', { class: 'panel-title' }, 'Loading the map…'));
+  } else if (total === 0 && !state.streets.length) {
     body.push(
       h('h2', { class: 'panel-title' }, 'No displays on the map yet'),
       h('div', { class: 'empty' },
@@ -368,8 +371,6 @@ function renderBrowse() {
       body.push(h('p', { class: 'more-note' }, `Showing the ${LIST_LIMIT} closest. Zoom in to see the rest.`));
     }
   }
-  body.push(h('p', { class: 'panel-legal' },
-    h('a', { href: '/terms' }, 'Terms of use'), h('a', { href: '/privacy' }, 'Privacy policy')));
   els.panelBody.replaceChildren(...body);
 }
 
@@ -1625,6 +1626,7 @@ function editLinkBox({ id, editUrl, canEmail }) {
 }
 
 els.addBtn.addEventListener('click', openAdd);
+document.getElementById('panelAdd').addEventListener('click', openAdd);
 map.on('click', (e) => state.onMapClick?.(e));
 map.on('resize', () => { if (!els.crosshair.hidden) positionCrosshair(); });
 window.addEventListener('resize', () => { if (!els.crosshair.hidden) positionCrosshair(); });
