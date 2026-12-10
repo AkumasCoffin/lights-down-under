@@ -2,6 +2,7 @@ import { h, api, icon } from './dom.js';
 import { mountFestoon, bulbMarkup, colorFor } from './lights.js';
 import { photoEl } from './photo.js';
 import { detailSections, liveStatus, addressText, areaPath } from './details.js';
+import { startSanta } from './santa.js';
 import { MAX_STOPS, bestOrder, tripKm, km, googleMapsUrl, appleMapsUrl, parseTrail } from './route.js';
 
 const AU_BOUNDS = [[-43.7, 113.2], [-10.6, 153.7]];
@@ -1775,6 +1776,11 @@ if (deepLink) {
   }
   openTrail();
 }
+
+startSanta(map, state.displays, {
+  reducedMotion: REDUCED_MOTION.matches,
+  onOpen: (id) => { if (state.byId.has(id)) openDetail(id); },
+});
 
 setInterval(() => {
   if (document.visibilityState === 'visible') loadDisplays().catch(() => {});
