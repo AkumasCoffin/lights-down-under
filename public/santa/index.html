@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Santa Tracker · Lights Down Under</title>
+  <meta name="description" content="Follow Santa’s sleigh around the world on Christmas Eve, from Kiribati to Samoa, with a stop over Australia’s Christmas lights.">
+  <meta property="og:title" content="Santa Tracker · Lights Down Under">
+  <meta property="og:description" content="Follow Santa’s sleigh around the world on Christmas Eve.">
+  <meta name="theme-color" content="#0b1a2a">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/vendor/fonts/files/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/vendor/fonts/standard.css">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/santa.css">
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="/js/santa-page.js"></script>
+</head>
+<body class="page santa-page">
+  <canvas class="snow" id="snow" aria-hidden="true"></canvas>
+  <header class="page-top">
+    <div class="brand">
+      <a class="wordmark" href="/">Lights Down Under</a>
+      <span class="maker"><span class="maker-dash">- </span>Forcequit</span>
+    </div>
+    <a class="btn btn-primary" href="/">Back to the lights map</a>
+    <div class="festoon" id="festoon" aria-hidden="true"></div>
+  </header>
+
+  <main class="santa-main" id="main">
+    <section class="santa-hero">
+      <div class="hero-elf hero-elf--left" aria-hidden="true" data-art="elfWave"></div>
+      <div class="hero-text">
+        <h1><span class="cane" aria-hidden="true" data-art="cane"></span>Santa Tracker<span class="cane cane--flip" aria-hidden="true" data-art="cane"></span></h1>
+        <p class="hero-status" id="status">Checking the North Pole…</p>
+        <p class="hero-countdown" id="countdown" hidden></p>
+      </div>
+      <div class="hero-elf hero-elf--right" aria-hidden="true" data-art="elfGift"></div>
+    </section>
+
+    <ul class="santa-stats" id="stats" aria-label="Where Santa is"></ul>
+
+    <section class="map-frame" aria-label="Map of Santa’s route">
+      <div class="santa-map" id="santaMap"></div>
+      <div class="map-tools">
+        <button class="btn follow-btn" id="followBtn" type="button" aria-pressed="true">Following Santa</button>
+        <span class="demo-badge" id="demoBadge" hidden>Demo: running 400 times faster</span>
+      </div>
+      <div class="elf-bubble" id="elfBubble" aria-live="polite">
+        <span class="bubble-elf" aria-hidden="true" data-art="elfWave"></span>
+        <p id="elfSays"></p>
+      </div>
+    </section>
+
+    <div class="snowbank" aria-hidden="true">
+      <div class="parade" id="parade"></div>
+    </div>
+
+    <section class="santa-below">
+      <div>
+        <h2>Just delivered</h2>
+        <ol class="log" id="log"><li class="log-empty">Nothing yet. He’s still at the workshop.</li></ol>
+      </div>
+      <div>
+        <h2>When does he get to me?</h2>
+        <p id="yourTime">Santa reaches every home at about midnight, local time.</p>
+        <p class="meta">He starts in Kiribati, the first place to reach Christmas Day, and follows midnight west around the world. Over Australia he flies right over the Christmas lights on our map.</p>
+        <p><a class="btn btn-primary" href="/">Find Christmas lights near you</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page-foot">
+    <p class="foot-links"><a href="/terms">Terms of use</a> <a href="/privacy">Privacy policy</a></p>
+  </footer>
+</body>
+</html>

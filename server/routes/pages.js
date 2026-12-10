@@ -354,7 +354,7 @@ export default async function pageRoutes(app) {
 
   app.get('/sitemap.xml', async (request, reply) => {
     const season = currentSeason();
-    const urls = [abs('/'), abs('/terms'), abs('/privacy')];
+    const urls = [abs('/'), abs('/santa/'), abs('/terms'), abs('/privacy')];
     for (const state of STATES) {
       const suburbs = suburbsIn(state, season);
       if (!suburbs.length) continue;
