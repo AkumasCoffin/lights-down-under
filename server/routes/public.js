@@ -109,7 +109,7 @@ export default async function publicRoutes(app) {
     const { fields, photoBuffer } = form;
 
     const ip = clientIp(request);
-    if (!(await verifyTurnstile(fields['cf-turnstile-response'], ip))) {
+    if (!(await verifyTurnstile(fields['cf-turnstile-response'], ip, request.log))) {
       return reply.code(400).send({ error: 'The spam check didn’t pass. Complete it again, then resubmit.', field: 'turnstile' });
     }
 
