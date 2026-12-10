@@ -562,9 +562,9 @@ body { overflow: hidden; }
 @media (min-width: 560px) and (max-width: 859.98px) { .topbar .maker { font-size: 1.4rem; } }
 /* Phones: Discord sits beside the search box on the second header row. */
 @media (max-width: 859.98px) {
-  .topbar .search { flex: 1 1 calc(100% - 64px); }
-  .topbar .discord-btn { order: 4; padding: 0 12px; }
-  .topbar .discord-btn .near-me-label { display: none; }
+  .topbar .search { flex: 1 1 calc(100% - 128px); }
+  .topbar .discord-btn, .topbar .santa-btn { order: 4; padding: 0 12px; }
+  .topbar .discord-btn .near-me-label, .topbar .santa-btn .near-me-label { display: none; }
 }
 
 /* ---------- Light streets ----------
@@ -771,21 +771,3 @@ body { overflow: hidden; }
 .top-card-score small { color: var(--ink-3); font-size: 0.8125rem; }
 @media (prefers-reduced-motion: reduce) { .panel, .top-frame { transition: none; } }
 
-/* ---------- December: link to the Santa Tracker ---------- */
-.santa-pill {
-  position: absolute; z-index: 795; top: 56px; left: 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px);
-  padding: 5px 5px 5px 12px; border-radius: 999px;
-  background: rgba(15, 34, 48, 0.94); border: 1px solid rgba(226, 60, 69, 0.6);
-  box-shadow: 0 0 24px rgba(226, 60, 69, 0.25); font-size: 0.9375rem; font-weight: 600;
-}
-.santa-pill-icon { width: 44px; height: 18px; flex: none; }
-.santa-pill-icon svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.santa-text { min-width: 0; }
-.santa-follow { min-height: 34px; padding: 0 14px; border-radius: 999px; flex: none; background: #e23c45; border-color: #e23c45; color: #fff; text-decoration: none; }
-.santa-follow:hover { background: #c92f38; }
-.santa-pill-close { width: 30px; height: 30px; flex: none; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3); font-size: 1.2rem; cursor: pointer; }
-.santa-pill-close:hover { color: var(--ink); background: var(--night-3); }
-@media (min-width: 860px) { .santa-pill { left: calc(50% + 205px); } }
-@media (max-width: 859.98px) { .santa-pill { top: 50px; font-size: 0.8125rem; } .santa-pill-icon { display: none; } }
-.stage:not(.mode-browse) .santa-pill { display: none; }

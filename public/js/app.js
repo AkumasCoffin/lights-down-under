@@ -1778,6 +1778,7 @@ if (deepLink) {
 }
 
 santaLink();
+setInterval(() => santaLink(), 60_000); // the live dot turns on at take-off
 
 setInterval(() => {
   if (document.visibilityState === 'visible') loadDisplays().catch(() => {});

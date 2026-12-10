@@ -180,6 +180,16 @@ textarea.input { min-height: 96px; resize: vertical; }
   .maker-dash { display: none; }
 }
 
+/* Santa Tracker button in the map header: red trim, and a live dot while he's flying */
+.santa-btn { gap: 8px; text-decoration: none; color: var(--ink); position: relative; }
+.santa-btn svg { width: 18px; height: 18px; flex: none; color: #ff6b73; }
+.santa-btn:hover { color: var(--ink); border-color: #ff6b73; }
+.santa-live { display: none; }
+.santa-btn.is-live { border-color: #ff6b73; }
+.santa-btn.is-live .santa-live { display: block; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: #ff3b47; box-shadow: 0 0 0 2px var(--night, #0b1a2a); animation: santa-live 1.4s ease-in-out infinite; }
+@keyframes santa-live { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .santa-btn.is-live .santa-live { animation: none; } }
+
 /* Discord button in the headers */
 .discord-btn { gap: 8px; text-decoration: none; color: var(--ink); }
 .discord-btn svg { width: 18px; height: 18px; flex: none; }

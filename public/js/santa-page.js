@@ -327,7 +327,12 @@ async function start() {
   setMode(ASKED_DEMO || !live);
   $('modeBtn').addEventListener('click', () => setMode(!DEMO));
   if (REDUCED) setInterval(frame, 1000); else requestAnimationFrame(frame);
+  let wasBefore = Date.now() < journey.takeoff;
   setInterval(() => {
+    // The moment Santa really takes off, a page showing the practice run switches to the real thing.
+    const before0 = Date.now() < journey.takeoff;
+    if (wasBefore && !before0 && DEMO) setMode(false);
+    wasBefore = before0;
     const before = lastDone;
     update();
     if (DEMO && lastDone < before) clearLog();
