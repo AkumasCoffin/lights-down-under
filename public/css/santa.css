@@ -115,7 +115,7 @@
 .cd-you { margin: 0 0 18px; color: var(--ink-2); }
 .cd-demo-link { background: var(--cane); border-color: var(--cane); color: #fff; }
 .cd-demo-link:hover { background: #c92e37; color: #fff; }
-.practice-head { text-align: center; margin: 28px auto 0; max-width: 62ch; }
+.practice-head { text-align: center; margin: 28px auto 0; max-width: 62ch; scroll-margin-top: 16px; }
 .practice-head h2 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 2rem); color: var(--snow); }
 .practice-head p { margin: 0; color: var(--ink-2); }
 .is-countdown .snowbank { margin-top: 26px; }

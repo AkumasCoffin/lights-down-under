@@ -386,6 +386,11 @@ async function start() {
   drawStops();
   setLayout(Date.now() < journey.takeoff);
   $('modeBtn').addEventListener('click', () => setMode(!DEMO));
+  // "Watch a practice run" glides down to the map (it jumps for people who prefer less motion).
+  document.querySelector('.cd-demo-link').addEventListener('click', (e) => {
+    e.preventDefault();
+    $('practice').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+  });
   if (REDUCED) setInterval(frame, 1000); else requestAnimationFrame(frame);
   setInterval(() => {
     setLayout(Date.now() < journey.takeoff);
