@@ -49,6 +49,20 @@
 .stat-tag strong { font-size: 1.15rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stat-tag small { color: #6d5a45; font-size: 0.875rem; }
 
+/* ---------- Map and stats side by side on wide screens ---------- */
+@media (min-width: 1100px) {
+  .santa-main { width: min(100% - 48px, 1600px); padding-top: 40px; }
+  .tracker { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 18px; align-items: start; margin-top: 24px; }
+  .tracker .map-frame { grid-column: 1; grid-row: 1; }
+  .tracker .santa-stats { grid-column: 2; grid-row: 1; grid-template-columns: 1fr; margin: 0; align-content: start; }
+  /* Keep the whole map on screen: its width follows the window height. */
+  .tracker .map-frame { max-width: calc((100vh - 60px) * 1.67); justify-self: end; width: 100%; }
+  .tracker:has(.map-frame) { justify-content: center; }
+  .santa-hero { margin-bottom: 0; }
+  .hero-elf { height: 96px; }
+  .santa-hero h1 { font-size: clamp(2.4rem, 5vw, 3.8rem); }
+}
+
 /* ---------- The map, framed in candy cane ---------- */
 .map-frame {
   position: relative; padding: 10px; border-radius: 26px;
