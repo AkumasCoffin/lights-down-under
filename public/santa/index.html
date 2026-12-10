@@ -38,6 +38,29 @@
       <div class="hero-elf hero-elf--right" aria-hidden="true" data-art="elfGift"></div>
     </section>
 
+    <!-- Before take-off this is the main part of the page; at take-off it gives way to the live map. -->
+    <section class="countdown" id="bigCountdown" aria-labelledby="cdTitle">
+      <h2 id="cdTitle">Santa takes off in</h2>
+      <ol class="cd-gifts" role="timer">
+        <li class="cd-gift cd-gift--red"><span class="cd-tag"><strong id="cdDays">–</strong><span id="cdDaysLabel">days</span></span></li>
+        <li class="cd-gift cd-gift--green"><span class="cd-tag"><strong id="cdHours">–</strong><span id="cdHoursLabel">hours</span></span></li>
+        <li class="cd-gift cd-gift--blue"><span class="cd-tag"><strong id="cdMinutes">–</strong><span id="cdMinutesLabel">minutes</span></span></li>
+        <li class="cd-gift cd-gift--gold"><span class="cd-tag"><strong id="cdSeconds">–</strong><span id="cdSecondsLabel">seconds</span></span></li>
+      </ol>
+      <p class="cd-when" id="cdWhen"></p>
+      <p class="cd-you" id="cdYou"></p>
+      <p><a class="btn cd-demo-link" href="#practice">Watch a practice run</a></p>
+    </section>
+
+    <div class="snowbank" aria-hidden="true">
+      <div class="parade" id="parade"></div>
+    </div>
+
+    <section class="practice-head" id="practice">
+      <h2>Practice run</h2>
+      <p>The elves are testing the route. Here’s the whole of Christmas Eve, sped up to four minutes. When the countdown ends, this turns into the real thing.</p>
+    </section>
+
     <div class="tracker">
     <ul class="santa-stats" id="stats" aria-label="Where Santa is"></ul>
 
@@ -58,10 +81,6 @@
         <p id="elfSays"></p>
       </div>
     </section>
-    </div>
-
-    <div class="snowbank" aria-hidden="true">
-      <div class="parade" id="parade"></div>
     </div>
 
     <section class="santa-below">

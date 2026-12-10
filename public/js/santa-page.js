@@ -131,7 +131,8 @@ function frame() {
   // A dashed line from the sleigh to where he's going next.
   $('routeNext').setAttribute('d', s.phase === 'flying' && s.next ? routePath([s, s.next]) : '');
   // Before take-off and after landing, he's parked next to the workshop.
-  const { x, y } = s.phase === 'flying' ? project(s.lat, s.lng) : project(77.5, 185);
+  // (Near the pole he'd be off the top of the map, so he's kept just inside it.)
+  const { x, y } = s.phase === 'flying' ? project(Math.min(s.lat, 78), s.lng) : project(77.5, 185);
   const px = (x / WIDTH) * size.w;
   const py = (y / HEIGHT) * size.h;
   sleighEl.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
@@ -314,6 +315,64 @@ function setMode(demo) {
   }
 }
 
+// ---------- The countdown (before take-off) ----------
+const cdLast = {};
+function countdownTick() {
+  const left = Math.max(0, journey.takeoff - Date.now());
+  const s = Math.floor(left / 1000);
+  const parts = {
+    Days: [Math.floor(s / 86400), 'day'],
+    Hours: [Math.floor((s % 86400) / 3600), 'hour'],
+    Minutes: [Math.floor((s % 3600) / 60), 'minute'],
+    Seconds: [s % 60, 'second'],
+  };
+  for (const [key, [n, word]] of Object.entries(parts)) {
+    if (cdLast[key] === n) continue;
+    const first = cdLast[key] === undefined;
+    cdLast[key] = n;
+    $(`cd${key}`).textContent = key === 'Days' ? String(n) : String(n).padStart(2, '0');
+    $(`cd${key}Label`).textContent = n === 1 ? word : `${word}s`;
+    // A little hop when a present's number ticks over (not every second, that would be too busy).
+    if (!first && key !== 'Seconds' && !REDUCED) {
+      const gift = $(`cd${key}`).closest('.cd-gift');
+      gift.classList.remove('pop');
+      void gift.offsetWidth;
+      gift.classList.add('pop');
+    }
+  }
+}
+
+function countdownWords() {
+  const at = new Date(journey.takeoff);
+  const when = at.toLocaleString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+  $('cdWhen').textContent = `He leaves the North Pole on ${when}, your time.`;
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  let arrive;
+  try { arrive = christmasMidnight(tz, journey.year); } catch { arrive = null; }
+  const hours = arrive ? Math.round((arrive - journey.takeoff) / 3600_000) : null;
+  $('cdYou').textContent = hours === null
+    ? 'He reaches every home around midnight, local time.'
+    : `He should get to you ${hours < 1 ? 'within the hour' : `about ${hours} ${hours === 1 ? 'hour' : 'hours'} later`}, around midnight. Best be asleep by then!`;
+}
+
+// Countdown first until take-off, then the live map. Checked every tick, so an open page switches by itself.
+let layout = null;
+function setLayout(countdown) {
+  if (layout === countdown) return;
+  const first = layout === null;
+  layout = countdown;
+  document.body.classList.toggle('is-countdown', countdown);
+  document.body.classList.toggle('is-live', !countdown);
+  if (countdown) {
+    countdownWords();
+    countdownTick();
+    setMode(true); // the map at the bottom is the practice run
+  } else {
+    setMode(first && ASKED_DEMO); // from take-off: the real tracker
+    if (!first) sayElf('Ho ho ho! He’s off! This is the real thing now.');
+  }
+}
+
 // ---------- Start ----------
 async function start() {
   const [data] = await Promise.all([
@@ -321,18 +380,16 @@ async function start() {
     drawWorld($('worldSvg')),
   ]);
   journey = buildJourney(new Date().getFullYear(), data.displays || []);
+  // A day and a half after he lands, start counting down to next Christmas.
+  if (Date.now() > journey.landing + 36 * 3600_000) journey = buildJourney(journey.year + 1, data.displays || []);
   decorate();
   drawStops();
-  const live = santaAt(journey, Date.now()).phase === 'flying';
-  setMode(ASKED_DEMO || !live);
+  setLayout(Date.now() < journey.takeoff);
   $('modeBtn').addEventListener('click', () => setMode(!DEMO));
   if (REDUCED) setInterval(frame, 1000); else requestAnimationFrame(frame);
-  let wasBefore = Date.now() < journey.takeoff;
   setInterval(() => {
-    // The moment Santa really takes off, a page showing the practice run switches to the real thing.
-    const before0 = Date.now() < journey.takeoff;
-    if (wasBefore && !before0 && DEMO) setMode(false);
-    wasBefore = before0;
+    setLayout(Date.now() < journey.takeoff);
+    if (layout) countdownTick();
     const before = lastDone;
     update();
     if (DEMO && lastDone < before) clearLog();

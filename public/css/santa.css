@@ -49,6 +49,77 @@
 .stat-tag strong { font-size: 1.15rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stat-tag small { color: #6d5a45; font-size: 0.875rem; }
 
+/* ---------- Two layouts: countdown first (before take-off), the live map first (from take-off) ---------- */
+.santa-main { display: flex; flex-direction: column; }
+.is-countdown .hero-status, .is-countdown .hero-countdown { display: none; }
+.is-live .countdown, .is-live .practice-head { display: none; }
+.is-live .tracker { order: 1; }
+.is-live .snowbank { order: 2; }
+.is-live .santa-below { order: 3; }
+.is-countdown .mode-btn { display: none; }
+
+/* The countdown: four wrapped presents, each with a gift tag */
+.countdown { text-align: center; margin: 8px 0 12px; }
+.countdown h2 { margin: 0; font-size: clamp(1.4rem, 3vw, 2rem); color: var(--snow); }
+.cd-gifts { list-style: none; padding: 0; margin: 46px auto 0; max-width: 900px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 2.4vw, 28px); }
+.cd-gift {
+  --c: var(--cane);
+  --ribbon: #fff2cf;
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: clamp(8px, 1.4vw, 16px);
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(90deg, transparent 43%, var(--ribbon) 43% 57%, transparent 57%),
+    linear-gradient(0deg, transparent 43%, var(--ribbon) 43% 57%, transparent 57%),
+    var(--c);
+  box-shadow: inset 0 -12px 0 rgba(0, 0, 0, 0.18), 0 16px 34px rgba(0, 0, 0, 0.45);
+}
+.cd-gift--green { --c: var(--elf); }
+.cd-gift--blue { --c: #3f86c9; }
+.cd-gift--gold { --c: #e7a52f; }
+/* The bow: two loops sitting on the lid */
+.cd-gift::before, .cd-gift::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  width: 30%;
+  height: 26%;
+  margin-bottom: -6%;
+  border: clamp(5px, 0.9vw, 9px) solid var(--ribbon);
+  border-radius: 50%;
+}
+.cd-gift::before { right: 50%; transform: rotate(-20deg); transform-origin: right bottom; }
+.cd-gift::after { left: 50%; transform: rotate(20deg); transform-origin: left bottom; }
+.cd-tag {
+  position: relative;
+  z-index: 1;
+  min-width: 62%;
+  padding: 6% 8%;
+  border-radius: 10px;
+  background: #fff8ea;
+  color: #2a1d12;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: rotate(-3deg);
+}
+.cd-gift:nth-child(even) .cd-tag { transform: rotate(3deg); }
+.cd-tag strong { font-size: clamp(1.7rem, 6.4vw, 4.6rem); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.cd-tag span { font-size: clamp(0.75rem, 1.4vw, 1rem); font-weight: 700; color: #6b5a45; }
+.cd-gift.pop { animation: gift-pop 0.45s cubic-bezier(0.3, 1.6, 0.6, 1); }
+@keyframes gift-pop { 40% { transform: translateY(-8px) scale(1.04); } }
+.cd-when { margin: 30px 0 4px; font-size: clamp(1.05rem, 2vw, 1.3rem); font-weight: 700; color: var(--snow); }
+.cd-you { margin: 0 0 18px; color: var(--ink-2); }
+.cd-demo-link { background: var(--cane); border-color: var(--cane); color: #fff; }
+.cd-demo-link:hover { background: #c92e37; color: #fff; }
+.practice-head { text-align: center; margin: 28px auto 0; max-width: 62ch; }
+.practice-head h2 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 2rem); color: var(--snow); }
+.practice-head p { margin: 0; color: var(--ink-2); }
+.is-countdown .snowbank { margin-top: 26px; }
+
 /* ---------- Map and stats side by side on wide screens ---------- */
 @media (min-width: 1100px) {
   .santa-main { width: min(100% - 48px, 1600px); padding-top: 40px; }
