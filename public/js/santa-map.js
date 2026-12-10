@@ -140,6 +140,7 @@ export async function drawWorld(svg) {
         return `<text x="${fmt(x)}" y="${fmt(y)}" font-size="${size}">${t}</text>`;
       }).join('')}</g>
       <path class="night" id="night"/>
+      <g id="ghosts"></g>
       <path class="route route--done" id="routeDone"/>
       <path class="route route--next" id="routeNext"/>
       <g id="stops"></g>

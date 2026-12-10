@@ -58,11 +58,13 @@
 
     <section class="practice-head" id="practice">
       <h2>Practice run</h2>
-      <p>The elves are testing the route. Here’s the whole of Christmas Eve, sped up to four minutes. When the countdown ends, this turns into the real thing.</p>
+      <p>The elves are trying out routes. Watch three test flights go wrong, then the real plan fly the whole of Christmas Eve in a few minutes. When the countdown ends, this turns into the real thing.</p>
+      <p class="plan-cta"><button class="btn plan-btn" id="planBtn" type="button">Plan Santa’s route yourself</button> <span>See how your route scores against the elves’.</span></p>
     </section>
 
     <div class="tracker">
     <ul class="santa-stats" id="stats" aria-label="Where Santa is"></ul>
+    <section class="plan-panel" id="planPanel" aria-label="Plan Santa’s route" hidden></section>
 
     <section class="map-frame" aria-label="Map of Santa’s route">
       <div class="map-scroll" id="mapScroll">
@@ -76,6 +78,7 @@
         <button class="mode-btn" id="modeBtn" type="button" aria-pressed="false">Watch a practice run</button>
         <span class="demo-badge" id="demoBadge" hidden>Practice run</span>
       </div>
+      <div class="stamp" id="stamp" hidden></div>
       <div class="elf-bubble" id="elfBubble" aria-live="polite">
         <span class="bubble-elf" aria-hidden="true" data-art="elfWave"></span>
         <p id="elfSays"></p>

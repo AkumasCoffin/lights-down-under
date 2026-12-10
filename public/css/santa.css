@@ -337,3 +337,80 @@
 
 .santa-links { display: flex; flex-wrap: wrap; gap: 10px; }
 .game-link { background: var(--elf, #2fa84f); color: #fff; }
+
+/* ---------- Test flights and the route planner ---------- */
+.city-hit { fill: transparent; }
+.city-dot { fill: #fff6d0; stroke: #0b1a2a; stroke-width: 0.35; }
+.city-label { font-family: var(--font); font-size: 3.4px; font-weight: 750; fill: #fff; paint-order: stroke; stroke: #0b1a2a; stroke-width: 0.9px; stroke-linejoin: round; pointer-events: none; }
+.city.is-late .city-label { fill: #ffb0b4; }
+.late-dot { fill: #ff4a55; stroke: #fff; stroke-width: 0.45; }
+.city--pick { cursor: pointer; }
+.city--pick:hover .city-dot { fill: var(--gold); }
+.city--pick:hover .city-label { fill: var(--gold); }
+.city-num-bg { fill: var(--cane); stroke: #fff; stroke-width: 0.5; }
+.city-num { font-family: var(--font); font-size: 3.2px; font-weight: 800; fill: #fff; text-anchor: middle; pointer-events: none; }
+.ghost { fill: none; stroke-width: 0.45; stroke-dasharray: 1.4 1.2; stroke-linecap: round; opacity: 0.55; }
+.ghost--1 { stroke: #ff7bd5; }
+.ghost--2 { stroke: #5aaeff; }
+.ghost--3 { stroke: #3fd06b; }
+.ghost--best { stroke: var(--gold); stroke-width: 0.6; opacity: 0.95; }
+.log-late { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #ff4a55; border: 2px solid #fff; vertical-align: -2px; }
+
+/* The rubber stamp at the end of a test flight */
+.stamp {
+  position: absolute; left: 50%; top: 42%; z-index: 4; pointer-events: none;
+  padding: 6px 22px; border: 5px solid #ff4a55; border-radius: 12px;
+  color: #ff4a55; background: rgba(11, 26, 42, 0.55);
+  font-size: clamp(1.6rem, 5vw, 3.4rem); font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em;
+  transform: translate(-50%, -50%) rotate(-12deg);
+}
+.stamp--good { border-color: var(--gold); color: var(--gold); text-transform: none; }
+.stamp[hidden] { display: none; }
+.stamp-in { animation: stamp-in 0.4s cubic-bezier(0.2, 1.6, 0.5, 1); }
+@keyframes stamp-in { from { opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(2.2); } }
+
+/* "Plan it yourself" */
+.plan-cta { margin-top: 14px !important; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; }
+.plan-btn { background: var(--elf); border-color: var(--elf); color: #fff; }
+.plan-btn:hover { background: #26903f; color: #fff; }
+.is-planning .santa-stats, .is-planning .mode-btn { display: none; }
+.plan-panel { background: #f7efdf; color: #2a1d12; border-radius: 16px; padding: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); margin-bottom: 18px; }
+.plan-panel[hidden] { display: none; }
+.plan-panel .btn { min-height: 38px; padding: 0 12px; font-size: 0.875rem; background: #fff; color: #2a1d12; border: 1px solid #d9c9ad; }
+.plan-panel .btn:hover:not(:disabled) { border-color: #2a1d12; }
+.plan-panel .btn:disabled { opacity: 0.5; cursor: default; }
+.plan-panel .btn-primary { background: var(--cane); border-color: var(--cane); color: #fff; }
+.plan-panel .btn-primary:hover:not(:disabled) { background: #c92e37; border-color: #c92e37; }
+.plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plan-head h3 { margin: 0; font-size: 1.15rem; }
+.plan-panel .plan-close { min-height: 30px; font-size: 0.75rem; padding: 0 10px; }
+.plan-help { margin: 8px 0 10px; font-size: 0.875rem; color: #5a4936; }
+.plan-levels { display: flex; gap: 6px; margin-bottom: 10px; }
+.plan-panel .plan-level { flex: 1; padding: 0 6px; font-size: 0.75rem; white-space: nowrap; }
+.plan-panel .plan-level[aria-pressed="true"] { background: #2a1d12; border-color: #2a1d12; color: #fff; }
+.plan-cities { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; max-height: 330px; overflow-y: auto; }
+.plan-panel .plan-city { width: 100%; justify-content: flex-start; gap: 10px; text-align: left; min-height: 40px; }
+.plan-panel .plan-city:disabled { opacity: 1; }
+.plan-num { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px dashed #c4b291; font-weight: 800; font-size: 0.8125rem; }
+.plan-city.is-picked .plan-num { border: 0; background: var(--cane); color: #fff; }
+.plan-city.is-ontime .plan-num { background: var(--elf); }
+.plan-city.is-late .plan-num { background: #2a1d12; }
+.plan-name { display: flex; flex-direction: column; line-height: 1.15; font-weight: 750; }
+.plan-name small { font-weight: 500; color: #6b5a45; }
+.plan-city.is-late small { color: #c92e37; font-weight: 700; }
+.plan-city.is-ontime small { color: #1f7a3a; font-weight: 700; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.plan-panel .plan-fly { flex: 1 1 100%; min-height: 44px; font-size: 1rem; }
+.plan-hint { margin-top: 10px; font-size: 0.875rem; }
+.plan-hint summary { cursor: pointer; font-weight: 700; }
+.plan-hint p { margin: 6px 0 0; color: #5a4936; }
+.plan-best { margin: 8px 0 0; font-size: 0.875rem; font-weight: 700; color: var(--cane); }
+.plan-score { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; }
+.plan-score strong { font-size: 3.4rem; line-height: 1; color: var(--cane); font-variant-numeric: tabular-nums; }
+.plan-score span { font-weight: 700; color: #6b5a45; }
+.plan-rating { margin: 4px 0 8px; font-size: 1.1rem; font-weight: 800; }
+.plan-facts { margin: 0 0 12px; padding-left: 18px; font-size: 0.9375rem; }
+@media (min-width: 1100px) {
+  .tracker .plan-panel { grid-column: 2; grid-row: 1; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .stamp-in { animation: none; } }

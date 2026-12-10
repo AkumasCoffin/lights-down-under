@@ -1,11 +1,13 @@
 // The Santa Tracker page: Santa's sleigh following midnight west around the world on Christmas Eve,
 // on our own drawn world map (santa-map.js), with day and night, penguins and elves.
-// Add ?demo to watch the whole night in about four minutes on any day.
+// Before take-off the practice run plays: the elves' test flights, then the real route sped up.
+// Visitors can also plan a route themselves and get a score (santa-flight.js). ?demo starts on the practice run.
 import { h, api } from './dom.js';
 import { mountFestoon } from './lights.js';
 import { buildJourney, santaAt, christmasMidnight } from './santa-route.js';
 import { drawWorld, project, nightPath, routePath, isNight, HEIGHT, WIDTH } from './santa-map.js';
 import * as art from './santa-art.js';
+import { simulate, bestRoute, score, rating, pickCities, testFlights, fly } from './santa-flight.js';
 
 mountFestoon(document.getElementById('festoon'));
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,7 +22,8 @@ for (const el of document.querySelectorAll('[data-art]')) el.innerHTML = art[el.
 // Until Santa actually takes off, the page plays the practice run by itself; a button swaps
 // between that and the real tracker. ?demo always starts with the practice run.
 const ASKED_DEMO = new URLSearchParams(location.search).has('demo');
-const DEMO_MS = 4 * 60_000;
+const DEMO_MS = 150_000; // the real route, in two and a half minutes
+let takeover = false; // true while a test flight or the route planner has the map
 let DEMO = false;
 let journey = buildJourney(new Date().getFullYear());
 let clock = () => Date.now();
@@ -118,26 +121,29 @@ function sayElf(text) {
   bubble.classList.add('pop');
 }
 sayElf();
-setInterval(() => sayElf(), 12_000);
+setInterval(() => { if (!takeover) sayElf(); }, 12_000);
 
 // ---------- Moving the sleigh: every frame, but only a transform ----------
 let size = { w: 1, h: 1 };
 new ResizeObserver(([entry]) => { size = { w: entry.contentRect.width, h: entry.contentRect.height }; }).observe(world);
 let current = null;
+function placeSleigh(lat, lng, east, flying) {
+  // Before take-off and after landing, he's parked next to the workshop.
+  // (Near the pole he'd be off the top of the map, so he's kept just inside it.)
+  const { x, y } = flying ? project(Math.min(lat, 78), lng) : project(77.5, 185);
+  sleighEl.style.transform = `translate(${((x / WIDTH) * size.w).toFixed(1)}px, ${((y / HEIGHT) * size.h).toFixed(1)}px)`;
+  sleighEl.classList.toggle('is-west', !east || !flying);
+  sleighEl.classList.toggle('is-home', !flying);
+}
+
 function frame() {
+  if (takeover) { if (!REDUCED) requestAnimationFrame(frame); return; }
   const now = clock();
   const s = santaAt(journey, now);
   current = s;
   // A dashed line from the sleigh to where he's going next.
   $('routeNext').setAttribute('d', s.phase === 'flying' && s.next ? routePath([s, s.next]) : '');
-  // Before take-off and after landing, he's parked next to the workshop.
-  // (Near the pole he'd be off the top of the map, so he's kept just inside it.)
-  const { x, y } = s.phase === 'flying' ? project(Math.min(s.lat, 78), s.lng) : project(77.5, 185);
-  const px = (x / WIDTH) * size.w;
-  const py = (y / HEIGHT) * size.h;
-  sleighEl.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
-  sleighEl.classList.toggle('is-west', s.east === false || s.phase !== 'flying');
-  sleighEl.classList.toggle('is-home', s.phase !== 'flying');
+  placeSleigh(s.lat, s.lng, s.east !== false, s.phase === 'flying');
   if (!REDUCED) requestAnimationFrame(frame);
 }
 
@@ -149,7 +155,15 @@ function stat(label, value, sub) {
   return h('li', { class: 'stat-tag' }, h('span', { class: 'stat-label' }, label), h('strong', null, value), sub ? h('small', null, sub) : null);
 }
 
+function setStats(stats) {
+  const key = JSON.stringify(stats);
+  if (key === lastStats) return;
+  lastStats = key;
+  $('stats').replaceChildren(...stats.map((x) => stat(...x)));
+}
+
 function update() {
+  if (takeover) return;
   const now = clock();
   const s = current || santaAt(journey, now);
 
@@ -285,22 +299,12 @@ function snow() {
 function clearLog() {
   $('log').replaceChildren(h('li', { class: 'log-empty' }, 'Nothing yet. He’s still at the workshop.'));
 }
-function setMode(demo) {
-  DEMO = demo;
-  if (demo) {
-    const from = journey.takeoff - 3 * 60_000;
-    const span = journey.landing + 10 * 60_000 - from;
-    const began = Date.now();
-    clock = () => from + (((Date.now() - began) % DEMO_MS) / DEMO_MS) * span;
-    $('demoBadge').textContent = `Practice run: the whole night, ${Math.round(span / DEMO_MS)} times faster`;
-  } else {
-    clock = () => Date.now();
-  }
-  $('demoBadge').hidden = !demo;
-  const btn = $('modeBtn');
-  btn.textContent = demo ? 'Show the real tracker' : 'Watch a practice run';
-  btn.setAttribute('aria-pressed', String(demo));
-  // Start fresh: presents, trail, log and night all follow the new clock.
+/** Back to Santa's real route on the map (after a test flight or the planner), from a fresh start. */
+function showJourney() {
+  takeover = false;
+  $('stamp').hidden = true;
+  $('routeNext').setAttribute('d', '');
+  drawStops();
   current = santaAt(journey, clock());
   lastDone = -1;
   lastNight = -Infinity;
@@ -308,11 +312,364 @@ function setMode(demo) {
   clearLog();
   update();
   lastDone = current.done;
+}
+
+function startDemoClock() {
+  const from = journey.takeoff - 3 * 60_000;
+  const span = journey.landing + 10 * 60_000 - from;
+  const began = Date.now();
+  clock = () => from + (Math.min(1, (Date.now() - began) / DEMO_MS)) * span;
+  $('demoBadge').textContent = `Practice run: the real route, ${Math.round(span / DEMO_MS)} times faster`;
+}
+
+function setMode(demo) {
+  DEMO = demo;
+  stopPractice();
+  closePlanner(false);
+  $('demoBadge').hidden = !demo;
+  const btn = $('modeBtn');
+  btn.textContent = demo ? 'Show the real tracker' : 'Watch a practice run';
+  btn.setAttribute('aria-pressed', String(demo));
+  if (demo) {
+    practice();
+  } else {
+    clock = () => Date.now();
+    showJourney();
+  }
   if (!demo && ASKED_DEMO) {
     const url = new URL(location.href);
     url.searchParams.delete('demo');
     history.replaceState(null, '', url);
   }
+}
+
+// ---------- Cities on the map, for test flights and the planner ----------
+const wait = (ms, token) => new Promise((resolve) => setTimeout(() => resolve(token.live), ms));
+const hoursLate = (ms) => {
+  const hrs = ms / 3600_000;
+  return hrs < 1 ? `${Math.max(1, Math.round(ms / 60_000))} min late` : `${Math.round(hrs)} ${Math.round(hrs) === 1 ? 'hour' : 'hours'} late`;
+};
+
+function drawCities(list, onPick) {
+  const g = $('stops');
+  g.replaceChildren();
+  stopEls = [];
+  const els = new Map();
+  for (const c of list) {
+    const { x, y } = project(c.lat, c.lng);
+    const el = document.createElementNS(SVG_NS, 'g');
+    el.setAttribute('class', `city${onPick ? ' city--pick' : ''}`);
+    el.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+    const left = x > 320; // near the right edge, the name goes on the left
+    el.innerHTML = `<circle class="city-hit" r="4.5"/><g class="city-mark"><circle class="city-dot" r="1.3"/></g><text class="city-label" x="${left ? -2.6 : 2.6}" y="1.2" text-anchor="${left ? 'end' : 'start'}"></text>`;
+    el.querySelector('text').textContent = c.name;
+    if (onPick) el.addEventListener('click', () => onPick(c));
+    g.append(el);
+    els.set(c.id, el);
+  }
+  return els;
+}
+
+function markCity(el, leg, i) {
+  const mark = el.querySelector('.city-mark');
+  el.classList.toggle('is-late', !leg.onTime);
+  el.classList.toggle('is-ontime', leg.onTime);
+  mark.innerHTML = leg.onTime
+    ? `<g class="gift-drop"><use href="#gift" class="present--${COLORS[i % COLORS.length]}" x="-2.6" y="-4.4" width="5.2" height="5.2"/></g>`
+    : '<circle class="late-dot" r="1.7"/>';
+  el.querySelector('text').textContent = leg.onTime ? leg.city.name : `${leg.city.name}: ${hoursLate(leg.late)}`;
+}
+
+function flightView(els, onArrive) {
+  let lastNightAt = -Infinity;
+  return {
+    sleigh: (lat, lng, east) => placeSleigh(lat, lng, east, true),
+    night(ms) {
+      if (Math.abs(ms - lastNightAt) < 4 * 60_000) return;
+      lastNightAt = ms;
+      $('night').setAttribute('d', nightPath(ms));
+    },
+    trail: (points) => $('routeDone').setAttribute('d', routePath(points)),
+    arrive(leg, i) {
+      markCity(els.get(leg.city.id), leg, i);
+      onArrive?.(leg, i);
+    },
+  };
+}
+
+function stamp(text, good) {
+  const el = $('stamp');
+  el.textContent = text;
+  el.classList.toggle('stamp--good', good);
+  el.hidden = false;
+  el.classList.remove('stamp-in');
+  void el.offsetWidth;
+  el.classList.add('stamp-in');
+}
+
+function logLeg(leg, i) {
+  const log = $('log');
+  log.querySelector('.log-empty')?.remove();
+  const gift = h('span', { class: 'log-gift', 'aria-hidden': 'true' });
+  if (leg.onTime) gift.innerHTML = art.present(COLORS[i % COLORS.length]);
+  else gift.classList.add('log-late');
+  log.prepend(h('li', null, gift, h('strong', null, `${leg.city.name}, ${leg.city.country}`),
+    h('small', null, leg.onTime ? ' on time' : ` ${hoursLate(leg.late)}`)));
+  while (log.children.length > 8) log.lastChild.remove();
+}
+
+// ---------- The practice run: three test flights that go wrong, then the real route ----------
+let practiceToken = null;
+function stopPractice() {
+  if (practiceToken) practiceToken.live = false;
+  practiceToken = null;
+}
+
+async function testFlight(t, n, total, token) {
+  takeover = true;
+  $('stamp').hidden = true;
+  $('routeDone').setAttribute('d', '');
+  $('routeNext').setAttribute('d', '');
+  clearLog();
+  const sim = simulate(t.route, journey.year);
+  const els = drawCities(t.route);
+  let late = 0;
+  let onTime = 0;
+  const show = () => setStats([
+    ['Test flight', t.name, `${n} of ${total}`],
+    ['On time', `${onTime} of ${t.route.length}`],
+    ['Late', String(late), late ? 'kids woke up to no presents' : null],
+  ].map((s) => s.filter((v) => v !== null)));
+  lastStats = '';
+  show();
+  $('status').textContent = `Practice run: test flight ${n}, ${t.name.toLowerCase()}.`;
+  $('demoBadge').textContent = `Practice run: test flight ${n} of ${total}`;
+  sayElf(t.intro);
+  const done = await fly(sim, flightView(els, (leg, i) => {
+    if (leg.onTime) onTime++; else late++;
+    show();
+    logLeg(leg, i);
+  }), token, { legMs: REDUCED ? 300 : 850, holdMs: REDUCED ? 150 : 320 });
+  if (!done) return false;
+  const bad = t.route.length - sim.onTime;
+  sayElf(bad === 1
+    ? `Rejected! So close: he was late to ${sim.legs.find((l) => !l.onTime).city.name}. Midnight gets there first!`
+    : `Rejected! He was late to ${bad} of ${t.route.length} cities. Back to the drawing board.`);
+  stamp('Rejected', false);
+  const ghost = document.createElementNS(SVG_NS, 'path');
+  ghost.setAttribute('class', `ghost ghost--${n}`);
+  ghost.setAttribute('d', routePath(t.route));
+  $('ghosts').append(ghost);
+  return wait(3200, token);
+}
+
+async function practice() {
+  const token = { live: true };
+  practiceToken = token;
+  while (token.live) {
+    $('ghosts').replaceChildren();
+    const flights = testFlights(journey.year);
+    for (const [i, t] of flights.entries()) {
+      if (!(await testFlight(t, i + 1, flights.length, token))) return;
+    }
+    // The real plan: follow midnight west around the world.
+    $('ghosts').replaceChildren();
+    startDemoClock();
+    showJourney();
+    sayElf('Final plan: follow midnight, west around the world. Here goes the whole night!');
+    if (!(await wait(DEMO_MS + 1500, token))) return;
+    stamp('Approved', true);
+    sayElf('Approved! Every home on time. That’s the route for Christmas Eve.');
+    if (!(await wait(4000, token))) return;
+  }
+}
+
+// ---------- Plan Santa's route: the visitor's turn ----------
+const LEVELS = [['Easy', 6], ['Normal', 10], ['Hard', 16]];
+const BEST_KEY = (n) => `ldu-santa-route-best-${n}`;
+const plan = { open: false, size: 10, cities: [], picks: [], state: 'picking', els: null, token: null, result: null, showBest: false };
+
+function openPlanner() {
+  stopPractice();
+  takeover = true;
+  plan.open = true;
+  document.body.classList.add('is-planning');
+  $('planPanel').hidden = false;
+  $('demoBadge').hidden = true;
+  $('stamp').hidden = true;
+  $('ghosts').replaceChildren();
+  clearLog();
+  $('status').textContent = 'You’re planning Santa’s route.';
+  sayElf('Your turn! Tap the cities in the order Santa should visit them.');
+  newCities();
+  document.querySelector('.tracker').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+}
+
+function closePlanner(restart = true) {
+  if (!plan.open) return;
+  plan.open = false;
+  if (plan.token) plan.token.live = false;
+  document.body.classList.remove('is-planning');
+  $('planPanel').hidden = true;
+  $('planPanel').replaceChildren();
+  if (restart) setMode(true);
+}
+
+function newCities() {
+  plan.cities = pickCities(plan.size);
+  resetPicks();
+}
+
+function resetPicks() {
+  if (plan.token) plan.token.live = false;
+  plan.picks = [];
+  plan.state = 'picking';
+  plan.result = null;
+  plan.showBest = false;
+  $('stamp').hidden = true;
+  $('ghosts').replaceChildren();
+  $('routeDone').setAttribute('d', '');
+  $('routeNext').setAttribute('d', '');
+  plan.els = drawCities(plan.cities, pickCity);
+  const first = Math.min(...plan.cities.map((c) => christmasMidnight(c.tz, journey.year)));
+  $('night').setAttribute('d', nightPath(first - 3600_000));
+  placeSleigh(0, 0, false, false);
+  clearLog();
+  renderPlan();
+}
+
+function pickCity(c) {
+  if (plan.state !== 'picking' || plan.picks.includes(c)) return;
+  plan.picks.push(c);
+  drawPicks();
+  renderPlan();
+}
+
+function undoPick() {
+  if (plan.state !== 'picking') return;
+  plan.picks.pop();
+  drawPicks();
+  renderPlan();
+}
+
+function drawPicks() {
+  for (const c of plan.cities) {
+    const el = plan.els.get(c.id);
+    const n = plan.picks.indexOf(c) + 1;
+    el.classList.toggle('is-picked', n > 0);
+    el.querySelector('.city-mark').innerHTML = n
+      ? `<circle class="city-num-bg" r="2.6"/><text class="city-num" y="1.15">${n}</text>`
+      : '<circle class="city-dot" r="1.3"/>';
+  }
+  $('routeNext').setAttribute('d', plan.picks.length > 1 ? routePath(plan.picks) : '');
+}
+
+async function flyPlan() {
+  if (plan.picks.length !== plan.cities.length) return;
+  plan.state = 'flying';
+  plan.token = { live: true };
+  const token = plan.token;
+  renderPlan();
+  $('routeNext').setAttribute('d', '');
+  for (const c of plan.cities) plan.els.get(c.id).querySelector('.city-mark').innerHTML = '<circle class="city-dot" r="1.3"/>';
+  const sim = simulate(plan.picks, journey.year);
+  const best = simulate(bestRoute(plan.cities, journey.year), journey.year);
+  sayElf('Off he goes! Fingers crossed…');
+  const done = await fly(sim, flightView(plan.els, (leg, i) => { logLeg(leg, i); renderPlan(sim); }), token,
+    { legMs: REDUCED ? 300 : 900, holdMs: REDUCED ? 150 : 350 });
+  if (!done) return;
+  placeSleigh(0, 0, false, false);
+  const points = score(sim, best);
+  let bestScore = 0;
+  try {
+    bestScore = Number(localStorage.getItem(BEST_KEY(plan.size))) || 0;
+    if (points > bestScore) localStorage.setItem(BEST_KEY(plan.size), String(points));
+  } catch { /* storage blocked */ }
+  plan.result = { sim, best, points, newBest: points > bestScore, bestScore: Math.max(points, bestScore) };
+  plan.state = 'done';
+  stamp(`${points} / 100`, points >= 90);
+  sayElf(points === 100 ? 'Perfect! Every city on time and not a kilometre wasted. Want a job at the North Pole?'
+    : sim.onTime === sim.legs.length ? 'Every city on time! The elves’ route is a little shorter, though.'
+      : `He was late to ${sim.legs.length - sim.onTime}. Tip: midnight travels around the world from east to west.`);
+  renderPlan();
+}
+
+function toggleBest() {
+  plan.showBest = !plan.showBest;
+  $('ghosts').replaceChildren();
+  if (plan.showBest) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('class', 'ghost ghost--best');
+    path.setAttribute('d', routePath(bestRoute(plan.cities, journey.year)));
+    $('ghosts').append(path);
+  }
+  renderPlan();
+}
+
+const km = (n) => `${Math.round(n).toLocaleString('en-AU')} km`;
+
+function renderPlan(liveSim) {
+  const panel = $('planPanel');
+  const btn = (label, onClick, { class: cls = '', ...attrs } = {}) => {
+    const b = h('button', { type: 'button', class: `btn ${cls}`.trim(), ...attrs }, label);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  const head = h('div', { class: 'plan-head' }, h('h3', null, 'Plan Santa’s route'), btn('Back to the practice run', () => closePlanner(), { class: 'plan-close' }));
+  let bestScore = 0;
+  try { bestScore = Number(localStorage.getItem(BEST_KEY(plan.size))) || 0; } catch { /* fine */ }
+
+  if (plan.state === 'done') {
+    const { sim, best, points, newBest } = plan.result;
+    const copy = btn('Copy my score', async () => {
+      const text = `I planned Santa’s route and scored ${points}/100 (${rating(points)}) on the Lights Down Under Santa Tracker! ${location.origin}/santa`;
+      try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied!'; } catch { copy.textContent = 'Couldn’t copy'; }
+    });
+    panel.replaceChildren(head,
+      h('div', { class: 'plan-score' }, h('strong', null, String(points)), h('span', null, 'out of 100')),
+      h('p', { class: 'plan-rating' }, rating(points)),
+      h('ul', { class: 'plan-facts' },
+        h('li', null, `${sim.onTime} of ${sim.legs.length} cities on time`),
+        h('li', null, `Your route: ${km(sim.km)}`),
+        h('li', null, `The elves’ route: ${km(best.km)}`),
+        h('li', null, newBest ? 'A new best score!' : `Your best on this level: ${plan.result.bestScore}`)),
+      h('div', { class: 'plan-actions' },
+        btn(plan.showBest ? 'Hide the elves’ route' : 'Show the elves’ route', toggleBest, { 'aria-pressed': String(plan.showBest) }),
+        btn('Try these cities again', resetPicks),
+        btn('New cities', newCities, { class: 'btn-primary' }),
+        copy));
+    return;
+  }
+
+  const levels = h('div', { class: 'plan-levels', role: 'group', 'aria-label': 'How many cities' },
+    ...LEVELS.map(([name, n]) => btn(`${name} (${n})`, () => { plan.size = n; newCities(); }, {
+      class: 'plan-level', 'aria-pressed': String(plan.size === n), disabled: plan.state === 'flying' ? '' : null,
+    })));
+  const legs = liveSim ? new Map(liveSim.legs.map((l) => [l.city.id, l])) : new Map();
+  const sorted = [...plan.cities].sort((a, b) => a.name.localeCompare(b.name));
+  const list = h('ul', { class: 'plan-cities' }, ...sorted.map((c) => {
+    const n = plan.picks.indexOf(c) + 1;
+    const leg = plan.state === 'flying' ? legs.get(c.id) : null;
+    const arrived = leg && plan.els.get(c.id).classList.contains(leg.onTime ? 'is-ontime' : 'is-late');
+    const b = btn([
+      h('span', { class: 'plan-num' }, n ? String(n) : ''),
+      h('span', { class: 'plan-name' }, c.name, h('small', null, arrived ? (leg.onTime ? 'on time' : hoursLate(leg.late)) : c.country)),
+    ], () => pickCity(c), { class: `plan-city${n ? ' is-picked' : ''}${arrived ? (leg.onTime ? ' is-ontime' : ' is-late') : ''}`, disabled: n || plan.state !== 'picking' ? '' : null });
+    return h('li', null, b);
+  }));
+  const left = plan.cities.length - plan.picks.length;
+  const fly = btn(left ? `Pick ${left} more` : 'Fly it!', flyPlan, { class: 'btn-primary plan-fly', disabled: left || plan.state !== 'picking' ? '' : null });
+  panel.replaceChildren(...[head,
+    h('p', { class: 'plan-help' }, 'Tap the cities in the order Santa should visit, on the map or in this list. He has to reach each one around midnight, local time.'),
+    levels,
+    list,
+    h('div', { class: 'plan-actions' },
+      btn('Undo', undoPick, { disabled: plan.picks.length && plan.state === 'picking' ? null : '' }),
+      btn('Start again', resetPicks, { disabled: plan.state === 'picking' && plan.picks.length ? null : '' }),
+      fly),
+    h('details', { class: 'plan-hint' }, h('summary', null, 'Need a hint?'),
+      h('p', null, 'Midnight travels around the world from east to west, so the first places to reach Christmas Day are out in the Pacific, just west of the date line. If Santa gets somewhere early he can wait, but he can’t go back in time.')),
+    bestScore ? h('p', { class: 'plan-best' }, `Your best on this level: ${bestScore}`) : null].filter(Boolean));
 }
 
 // ---------- The countdown (before take-off) ----------
@@ -386,6 +743,7 @@ async function start() {
   drawStops();
   setLayout(Date.now() < journey.takeoff);
   $('modeBtn').addEventListener('click', () => setMode(!DEMO));
+  $('planBtn').addEventListener('click', openPlanner);
   // "Watch a practice run" glides down to the map (it jumps for people who prefer less motion).
   document.querySelector('.cd-demo-link').addEventListener('click', (e) => {
     e.preventDefault();
