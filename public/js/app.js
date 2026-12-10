@@ -282,7 +282,7 @@ function setMode(mode) {
   clearTimeout(browseTimer);
   els.stage.classList.remove('mode-browse', 'mode-detail', 'mode-add', 'mode-top', 'mode-trail');
   els.stage.classList.add(`mode-${mode}`);
-  els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form');
+  els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form', 'is-page');
   if (mode === 'detail' || mode === 'top' || mode === 'trail') els.panel.classList.add('is-detail');
   if (mode !== 'trail') map.removeLayer(trailLayer);
   els.topBtn.setAttribute('aria-pressed', String(mode === 'top'));
@@ -931,25 +931,28 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
   });
   const pageLink = stateFilter ? h('p', { class: 'area-link' },
     h('a', { href: areaPath(stateFilter, suburbFilter || null) }, suburbFilter ? `See the ${suburbFilter} page` : `See the ${stateFilter} page`)) : null;
-  const listSlot = h('div', { class: 'top-list', 'aria-busy': 'true' }, h('p', { class: 'panel-sub' }, 'Loading…'));
-  const heading = h('h2', { class: 'panel-title', tabindex: '-1' },
+  const listSlot = h('div', { class: 'top-gallery', 'aria-busy': 'true' }, h('p', { class: 'panel-sub' }, 'Loading…'));
+  const heading = h('h2', { class: 'panel-title top-title', tabindex: '-1' },
     suburbFilter ? `Top rated in ${suburbFilter}` : stateFilter ? `Top rated in ${stateFilter}` : 'Top rated this Christmas');
 
-  els.panelBody.replaceChildren(...[
+  els.panel.classList.add('is-page');
+  els.panelBody.replaceChildren(h('div', { class: 'page-wrap page-wrap--wide' }, ...[
     h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeLeaderboard }, icon('back'), 'Map'),
-    heading,
-    h('p', { class: 'panel-sub' }, 'Ranked by visitors’ stars. Displays with more ratings count for more.'),
-    h('div', { class: 'top-filters' }, filter, suburbSelect),
+    h('header', { class: 'top-head' },
+      h('div', null,
+        heading,
+        h('p', { class: 'panel-sub' }, 'Ranked by visitors’ stars. Displays with more ratings count for more.')),
+      h('div', { class: 'top-filters' }, filter, suburbSelect)),
     listSlot,
     pageLink,
-  ].filter(Boolean));
+  ].filter(Boolean)));
   heading.focus({ preventScroll: true });
 
   try {
     const q = new URLSearchParams();
     if (stateFilter) q.set('state', stateFilter);
     if (suburbFilter) q.set('suburb', suburbFilter);
-    const { entries } = await api(`/api/leaderboard${q.size ? `?${q}` : ''}`);
+    const { entries, sections = [] } = await api(`/api/leaderboard${q.size ? `?${q}` : ''}`);
     if (state.mode !== 'top' || state.topState !== stateFilter || state.topSuburb !== suburbFilter) return;
     listSlot.removeAttribute('aria-busy');
     if (!entries.length) {
@@ -958,23 +961,45 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
         h('p', null, 'Open a display on the map and give it some stars.')));
       return;
     }
-    listSlot.replaceChildren(h('ol', { class: 'display-list leaderboard' }, entries.map((e) => h('li', null,
-      h('button', {
-        class: 'display-row',
-        type: 'button',
-        onclick: () => {
-          if (!state.byId.has(e.id)) return toast('That display isn’t on the map any more');
-          state.returnTo = 'top';
-          openDetail(e.id);
-        },
-      },
-        h('span', { class: `rank${e.rank <= 3 ? ` rank-${e.rank}` : ''}` }, String(e.rank)),
-        photoEl(e.photo, 'sq'),
-        h('span', { class: 'row-text' }, h('strong', null, e.title), h('span', { class: 'place' }, placeText(e))),
-        h('span', { class: 'top-score' }, ratingBadge(e.rating), h('small', null, ratingsWord(e.rating.count))))))));
+    // The top three get the big frames; then one shelf per state (or per suburb, inside a state),
+    // or the rest of the list when a single suburb is picked.
+    const podium = h('ol', { class: 'top-podium', 'aria-label': 'Top three' }, entries.slice(0, 3).map((e) => h('li', null, topCard(e, { big: true }))));
+    const shelves = sections.length
+      ? sections.map((s) => h('section', { class: 'top-shelf' },
+        h('div', { class: 'top-shelf-head' },
+          h('h3', null, h('span', { class: 'street-tag-bulbs', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), stateFilter ? s.name : `Best in ${s.name}`),
+          h('button', {
+            class: 'btn btn-ghost', type: 'button',
+            onclick: () => openLeaderboard(s.state, stateFilter ? s.name : ''),
+          }, `See all in ${s.name}`)),
+        h('ol', { class: 'top-grid' }, s.entries.map((e) => h('li', null, topCard(e))))))
+      : entries.length > 3 ? [h('section', { class: 'top-shelf' },
+        h('div', { class: 'top-shelf-head' }, h('h3', null, h('span', { class: 'street-tag-bulbs', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), `The rest of the top ${entries.length}`)),
+        h('ol', { class: 'top-grid', start: 4 }, entries.slice(3).map((e) => h('li', null, topCard(e)))))] : [];
+    listSlot.replaceChildren(podium, ...shelves);
   } catch (err) {
     listSlot.replaceChildren(h('div', { class: 'empty' }, h('p', null, err.message)));
   }
+}
+
+/** A gallery frame for one display. Ranks inside a state or suburb shelf are that shelf's own. */
+function topCard(e, { big = false } = {}) {
+  return h('button', {
+    class: `top-card${big ? ' top-card--big' : ''}`,
+    type: 'button',
+    onclick: () => {
+      if (!state.byId.has(e.id)) return toast('That display isn’t on the map any more');
+      state.returnTo = 'top';
+      openDetail(e.id);
+    },
+  },
+    h('span', { class: 'top-frame' },
+      photoEl(e.photo, 'preview', { lazy: true, alt: '' }),
+      h('span', { class: `top-rank${e.rank <= 3 ? ` rank-${e.rank}` : ''}` }, h('span', { class: 'visually-hidden' }, 'Number '), String(e.rank))),
+    h('span', { class: 'top-card-text' },
+      h('strong', null, e.title),
+      h('span', { class: 'place' }, placeText(e)),
+      h('span', { class: 'top-card-score' }, ratingBadge(e.rating), h('small', null, ratingsWord(e.rating.count)))));
 }
 
 function closeLeaderboard() {
@@ -1192,7 +1217,7 @@ function openAdd() {
     Object.values(sections), notice,
     h('div', { class: 'form-actions' }, backBtn, nextBtn, cancelBtn));
 
-  els.panelBody.replaceChildren(h('div', { class: 'wizard' }, progress, stepLabel, heading, form));
+  els.panelBody.replaceChildren(h('div', { class: 'wizard page-wrap' }, progress, stepLabel, heading, form));
 
   // ----- Behaviour
   const value = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || '';
@@ -1390,6 +1415,8 @@ function openAdd() {
     step = i;
     const { id, title: stepTitle } = STEPS[i];
     for (const [key, el] of Object.entries(sections)) el.hidden = key !== id;
+    // The form fills the page, except while placing the pin, when the map needs to be seen.
+    els.panel.classList.toggle('is-page', id !== 'where');
     [...progress.children].forEach((li, n) => {
       li.classList.toggle('is-done', n < i);
       li.classList.toggle('is-current', n === i);
@@ -1499,7 +1526,7 @@ function showSubmitted(isOwner, res = {}) {
   clearPin();
   dropTurnstile();
   els.panel.classList.remove('is-form');
-  els.panelBody.replaceChildren(h('div', { class: 'success' },
+  els.panelBody.replaceChildren(h('div', { class: 'success page-wrap' },
     h('h2', null, isOwner ? 'Thanks, your lights are in the queue' : 'Thanks for sharing this display'),
     h('p', null, 'A moderator will check it. Once it’s approved, it shows up on the map for everyone.'),
     res.editUrl ? editLinkBox(res) : null,

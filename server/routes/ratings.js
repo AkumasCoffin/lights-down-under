@@ -15,6 +15,7 @@ const MAX_PER_IP = 3;         // a household sharing one connection can still ea
 const PRIOR_WEIGHT = 3;       // leaderboard: every display starts with 3 imaginary votes…
 const PRIOR_STARS = 3.5;      // …of 3.5 stars, so a handful of 5s can't beat a crowd of 4.8s
 const LEADERBOARD_SIZE = 25;
+const SECTION_SIZE = 8;         // leaderboard gallery: displays shown per state or suburb
 const MAX_VISITS_PER_IP = 6;
 
 /** Map of display id → { avg, count } for a season. */
@@ -155,21 +156,35 @@ export default async function ratingRoutes(app) {
     const state = String(request.query.state || '').toUpperCase();
     const suburb = String(request.query.suburb || '').trim().slice(0, 60);
     if (state && !STATES.includes(state)) return reply.code(400).send({ error: 'Unknown state.' });
-    const rows = rankedDisplays({ state, suburb });
+    const entry = (row, i) => ({
+      rank: i + 1,
+      id: row.id,
+      title: row.title,
+      suburb: row.suburb,
+      state: row.state,
+      photo: photoUrls(row),
+      rating: { avg: averageOf(row), count: row.rating_count },
+    });
+    // Gallery sections: the best few in each state (all of Australia), or each suburb (one state).
+    let sections = [];
+    if (!suburb) {
+      const key = state ? 'suburb' : 'state';
+      const groups = new Map();
+      for (const row of rankedDisplays({ state, limit: 2000 })) {
+        if (!row[key]) continue;
+        if (!groups.has(row[key])) groups.set(row[key], []);
+        const list = groups.get(row[key]);
+        if (list.length < SECTION_SIZE) list.push(row);
+      }
+      sections = [...groups].map(([name, list]) => ({ name, state: state || name, entries: list.map(entry) }));
+    }
     reply.header('Cache-Control', 'public, max-age=60');
     return {
       season: currentSeason(),
       state: state || null,
       suburb: suburb || null,
-      entries: rows.map((row, i) => ({
-        rank: i + 1,
-        id: row.id,
-        title: row.title,
-        suburb: row.suburb,
-        state: row.state,
-        photo: photoUrls(row),
-        rating: { avg: averageOf(row), count: row.rating_count },
-      })),
+      entries: rankedDisplays({ state, suburb }).map(entry),
+      sections,
     };
   });
 }

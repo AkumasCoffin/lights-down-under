@@ -321,6 +321,10 @@ test('leaderboard weights by number of ratings and filters by state', async () =
   assert.ok(order.indexOf(solid) < order.indexOf(lucky), `many good ratings beat one perfect one: ${JSON.stringify(board.entries.map((e) => [e.id, e.title, e.rating]))} solid=${solid} lucky=${lucky}`);
   assert.equal(board.entries[0].rank, 1);
   assert.equal((await app.inject({ url: '/api/leaderboard?state=WA' })).json().entries.length, 0);
+  assert.ok(board.sections.length >= 1, 'grouped by state');
+  assert.ok(board.sections.every((s) => s.entries.every((e) => e.state === s.name)));
+  const nsw = (await app.inject({ url: '/api/leaderboard?state=NSW' })).json();
+  assert.ok(nsw.sections.every((s) => s.state === 'NSW' && s.entries.every((e) => e.suburb === s.name)), 'grouped by suburb');
   assert.equal((await app.inject({ url: '/api/leaderboard?state=XX' })).statusCode, 400);
 });
 

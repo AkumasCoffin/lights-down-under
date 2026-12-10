@@ -6,7 +6,7 @@ const SAFE_DATA_URI = /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/;
  * A responsive photo: blurred placeholder shows instantly, then the AVIF (or WebP) version fades in.
  * variant: 'sq' | 'preview' | 'full'
  */
-export function photoEl(photo, variant, { alt = '', className = '', zoomable = false } = {}) {
+export function photoEl(photo, variant, { alt = '', className = '', zoomable = false, lazy = false } = {}) {
   const wrap = h('div', { class: `photo photo--${variant} ${className}`.trim() });
   if (!photo) return wrap;
 
@@ -20,7 +20,7 @@ export function photoEl(photo, variant, { alt = '', className = '', zoomable = f
   const img = h('img', {
     src: photo[variant].webp,
     alt,
-    loading: variant === 'sq' ? 'lazy' : 'eager',
+    loading: variant === 'sq' || lazy ? 'lazy' : 'eager',
     decoding: 'async',
     width: variant === 'sq' ? 160 : photo.width,
     height: variant === 'sq' ? 160 : photo.height,
