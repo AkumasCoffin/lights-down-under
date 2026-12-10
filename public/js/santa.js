@@ -8,6 +8,8 @@ export function santaLink(now = new Date()) {
   const j = buildJourney(now.getFullYear());
   const flying = now >= j.takeoff && now < j.landing;
   btn.classList.toggle('is-live', flying);
-  btn.querySelector('.near-me-label').textContent = flying ? 'Santa is flying!' : 'Santa Tracker';
-  btn.setAttribute('aria-label', flying ? 'Santa is flying now: open the Santa Tracker' : 'Santa Tracker');
+  const label = flying ? 'Santa is flying!' : 'Santa Tracker & Countdown';
+  btn.querySelector('.near-me-label').textContent = label;
+  btn.title = label;
+  btn.setAttribute('aria-label', flying ? 'Santa is flying now: open the Santa Tracker' : 'Santa Tracker and Countdown');
 }
