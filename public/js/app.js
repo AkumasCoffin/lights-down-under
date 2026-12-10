@@ -160,14 +160,18 @@ function buildStreets() {
   const markers = [];
   for (const s of state.streets) {
     for (const line of s.lines) {
-      streetLines.addLayer(L.polyline(line, { className: 'street-glow', weight: 18, interactive: false }));
+      // The soft glow doubles as a wide, finger-sized target for the street.
+      const glow = L.polyline(line, { className: 'street-glow', weight: 18, bubblingMouseEvents: false });
+      glow.on('click', () => tapStreet(s.id));
+      streetLines.addLayer(glow);
       streetLines.addLayer(L.polyline(line, { className: 'street-wire', weight: 2, interactive: false }));
-      const bulbs = L.polyline(line, { className: `street-bulbs c-${colorFor(s.id)}`, weight: 7, dashArray: '0.5 14', lineCap: 'round' });
-      bulbs.on('click', () => openStreet(s.id));
+      const bulbs = L.polyline(line, { className: `street-bulbs c-${colorFor(s.id)}`, weight: 7, dashArray: '0.5 14', lineCap: 'round', bubblingMouseEvents: false });
+      bulbs.on('click', () => tapStreet(s.id));
       streetLines.addLayer(bulbs);
     }
     const marker = L.marker([s.lat, s.lng], { icon: streetIcon(s), title: `${s.name}, a light street`, alt: s.name });
     marker.on('click', () => openStreet(s.id));
+    marker.on('add', () => markStreetTag(s.id));
     state.streetMarkers.set(s.id, marker);
     markers.push(marker);
   }
@@ -179,8 +183,73 @@ function showStreetLines() {
   const show = map.getZoom() >= STREET_ZOOM;
   if (show && !map.hasLayer(streetLines)) streetLines.addTo(map);
   if (!show && map.hasLayer(streetLines)) map.removeLayer(streetLines);
+  // Zoomed in, the bulbs show where the streets are, so the name tags only appear near the pointer (or after a tap).
+  map.getContainer().classList.toggle('street-tags-quiet', show);
+  updateNearStreets();
 }
 map.on('zoomend', showStreetLines);
+
+// ---------- Street name tags: shown near the mouse, or on tap ----------
+const HOVER = window.matchMedia('(hover: hover) and (pointer: fine)');
+const NEAR_PX = 90;
+const nearStreets = new Set();
+let tappedStreet = null;
+let pointer = null;
+
+function markStreetTag(id) {
+  const el = state.streetMarkers.get(id)?.getElement();
+  el?.classList.toggle('is-near', nearStreets.has(id) || tappedStreet === id);
+}
+
+function setNearStreets(ids) {
+  const changed = new Set([...nearStreets, ...ids]);
+  nearStreets.clear();
+  for (const id of ids) nearStreets.add(id);
+  for (const id of changed) markStreetTag(id);
+}
+
+/** Pixel distance from a container point to a street's line or its name tag. */
+function streetDistance(s, pt) {
+  let best = pt.distanceTo(map.latLngToContainerPoint([s.lat, s.lng]));
+  for (const line of s.lines) {
+    let prev = null;
+    for (const ll of line) {
+      const p = map.latLngToContainerPoint(ll);
+      if (prev) best = Math.min(best, L.LineUtil.pointToSegmentDistance(pt, prev, p));
+      prev = p;
+    }
+  }
+  return best;
+}
+
+function updateNearStreets() {
+  if (!pointer || map.getZoom() < STREET_ZOOM) { setNearStreets([]); return; }
+  setNearStreets(state.streets.filter((s) => streetDistance(s, pointer) <= NEAR_PX).map((s) => s.id));
+}
+
+let nearFrame = 0;
+map.getContainer().addEventListener('mousemove', (e) => {
+  if (!HOVER.matches) return;
+  pointer = map.mouseEventToContainerPoint(e);
+  if (!nearFrame) nearFrame = requestAnimationFrame(() => { nearFrame = 0; updateNearStreets(); });
+});
+map.getContainer().addEventListener('mouseleave', () => { pointer = null; updateNearStreets(); });
+map.on('moveend', updateNearStreets);
+
+/** A tap on the street's bulbs. With a mouse it opens the street; on touch the first tap shows its name, the next opens it. */
+function tapStreet(id) {
+  if (HOVER.matches || tappedStreet === id) { openStreet(id); return; }
+  const prev = tappedStreet;
+  tappedStreet = id;
+  if (prev != null) markStreetTag(prev);
+  markStreetTag(id);
+}
+map.on('click', () => {
+  if (tappedStreet == null) return;
+  const prev = tappedStreet;
+  tappedStreet = null;
+  markStreetTag(prev);
+});
 
 /** The light street a display is on, if any. */
 const streetOf = (displayId) => state.streets.find((s) => s.displayIds.includes(displayId)) || null;

@@ -581,6 +581,11 @@ body { overflow: hidden; }
   cursor: pointer;
 }
 .street-marker:hover .street-tag, .street-marker:focus-visible .street-tag { border-color: var(--amber); }
+/* Zoomed in, a street's name only shows near the pointer, after a tap, or on keyboard focus. */
+.street-tags-quiet .street-tag { opacity: 0; pointer-events: none; transition: opacity 0.18s ease; }
+.street-tags-quiet .street-marker.is-near .street-tag,
+.street-tags-quiet .street-marker:focus-visible .street-tag { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .street-tags-quiet .street-tag { transition: none; } }
 .street-tag-bulbs { display: inline-flex; gap: 3px; }
 .street-tag-bulbs i { width: 6px; height: 6px; border-radius: 50%; background: var(--red); box-shadow: 0 0 5px var(--red); }
 .street-tag-bulbs i:nth-child(2) { background: var(--amber); box-shadow: 0 0 5px var(--amber); }
