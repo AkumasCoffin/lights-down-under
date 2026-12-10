@@ -134,6 +134,7 @@ export async function buildApp(opts = {}) {
     '/vendor/leaflet/': 'node_modules/leaflet/dist',
     '/vendor/markercluster/': 'node_modules/leaflet.markercluster/dist',
     '/vendor/fonts/': 'node_modules/@fontsource-variable/bricolage-grotesque',
+    '/vendor/world/': 'node_modules/world-atlas', // Natural Earth land outlines for the Santa Tracker
   };
   for (const [prefix, dir] of Object.entries(vendor)) {
     await app.register(fastifyStatic, {
