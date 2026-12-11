@@ -15,8 +15,10 @@
   <link rel="stylesheet" href="/css/pages.css">
   <link rel="stylesheet" href="/css/christmas-art.css">
   <link rel="stylesheet" href="/css/games.css">
+  <link rel="stylesheet" href="/css/leaderboard.css">
   <link rel="stylesheet" href="/css/street.css">
   <script type="module" src="/js/street.js"></script>
+  <script type="module" src="/js/player.js"></script>
   <script defer src="https://analytics.forcequit.xyz/script.js" data-website-id="cebbd333-f5be-4e92-a5e3-5ddc4212beb7" data-domains="ldu.forcequit.xyz"></script>
 </head>
 <body class="page games-page street-page">
@@ -26,6 +28,12 @@
       <a class="wordmark" href="/">Lights Down Under</a>
       <span class="maker"><span class="maker-dash">- </span>Forcequit</span>
     </div>
+    <a class="btn near-me santa-btn" href="/santa" aria-label="Santa Tracker and Countdown" title="Santa Tracker &amp; Countdown">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9l1.5 6H7a4 4 0 0 1-4-4z"/><path d="M2 18h13a3 3 0 0 0 3-3"/><path d="M14 6l4-2 4 2-4 2z"/><path d="M18 8v4"/></svg><span class="near-me-label">Santa Tracker</span>
+    </a>
+    <a class="btn near-me discord-btn" href="https://discord.forcequit.xyz" target="_blank" rel="noopener" aria-label="Join the Discord">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h.01M15 10.5h.01"/></svg><span class="near-me-label">Discord</span>
+    </a>
     <a class="btn" href="/games">All games</a>
     <div class="festoon" id="festoon" aria-hidden="true"></div>
   </header>
@@ -34,6 +42,7 @@
     <div class="street-head">
       <h1>Light Up the Street</h1>
       <nav class="street-levels" id="levels" aria-label="Streets"></nav>
+      <div class="lb-side" data-lb></div>
     </div>
 
     <div class="street-hud">

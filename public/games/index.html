@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Christmas games · Lights Down Under</title>
-  <meta name="description" content="Two free Christmas games: decorate a whole street before the judges drive past, or run across hot Aussie rooftops collecting bulbs.">
+  <meta name="description" content="Three free Christmas games: decorate a whole street for the judges, run across hot Aussie rooftops collecting bulbs, or throw lollies from Santa’s fire truck. With a leaderboard.">
   <meta property="og:title" content="Christmas games · Lights Down Under">
   <meta property="og:description" content="Light up a street for the judges, dash across summer rooftops collecting bulbs, or throw lollies from Santa’s fire truck.">
   <meta name="theme-color" content="#0b1a2a">
@@ -15,7 +15,9 @@
   <link rel="stylesheet" href="/css/pages.css">
   <link rel="stylesheet" href="/css/christmas-art.css">
   <link rel="stylesheet" href="/css/games.css">
+  <link rel="stylesheet" href="/css/leaderboard.css">
   <script type="module" src="/js/games-hub.js"></script>
+  <script type="module" src="/js/player.js"></script>
   <script defer src="https://analytics.forcequit.xyz/script.js" data-website-id="cebbd333-f5be-4e92-a5e3-5ddc4212beb7" data-domains="ldu.forcequit.xyz"></script>
 </head>
 <body class="page games-page">
@@ -25,7 +27,14 @@
       <a class="wordmark" href="/">Lights Down Under</a>
       <span class="maker"><span class="maker-dash">- </span>Forcequit</span>
     </div>
-    <a class="btn btn-primary" href="/">Lights map</a>
+    <a class="btn near-me santa-btn" href="/santa" aria-label="Santa Tracker and Countdown" title="Santa Tracker &amp; Countdown">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9l1.5 6H7a4 4 0 0 1-4-4z"/><path d="M2 18h13a3 3 0 0 0 3-3"/><path d="M14 6l4-2 4 2-4 2z"/><path d="M18 8v4"/></svg><span class="near-me-label">Santa Tracker</span>
+    </a>
+    <a class="btn near-me discord-btn" href="https://discord.forcequit.xyz" target="_blank" rel="noopener" aria-label="Join the Discord">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h.01M15 10.5h.01"/></svg><span class="near-me-label">Discord</span>
+    </a>
+    <a class="btn lb-top" href="/games/leaderboard" aria-label="Leaderboard"><span aria-hidden="true">★</span><span class="lb-top-label"> Leaderboard</span></a>
+    <a class="btn btn-primary" href="/" aria-label="Lights map"><span class="label-long">Lights map</span><span class="label-short" aria-hidden="true">Map</span></a>
     <div class="festoon" id="festoon" aria-hidden="true"></div>
   </header>
 
@@ -34,7 +43,7 @@
       <span class="games-hero-elf" aria-hidden="true" data-art="elfWave"></span>
       <div>
         <h1><span class="cane" aria-hidden="true" data-art="cane"></span>Christmas games<span class="cane cane--flip" aria-hidden="true" data-art="cane"></span></h1>
-        <p class="games-lede">Two quick games for the long, warm nights before Christmas. Your best scores stay on this device.</p>
+        <p class="games-lede">Three quick games for the long, warm nights before Christmas. Your best scores stay on this device, and you can put them on the leaderboard.</p>
       </div>
       <span class="games-hero-elf" aria-hidden="true" data-art="elfGift"></span>
     </section>
@@ -78,7 +87,7 @@
         </span>
         <span class="game-card-text">
           <strong>Summer Christmas Dash</strong>
-          <span>An elf in boardies runs across hot rooftops at sunset. Jump the gaps, collect the bulbs, and dodge sprinklers, possums and runaway Santa hats.</span>
+          <span>An elf in boardies runs, jumps and dashes across hot rooftops. Bump the presents, stomp the possums and bin chickens, and get the bulbs back to Santa.</span>
           <span class="game-card-best" id="dashBest"></span>
         </span>
         <span class="btn btn-primary game-card-go">Play</span>
@@ -91,11 +100,36 @@
             <rect x="0" y="22" width="240" height="22" fill="#d8c9a8"/><rect x="0" y="44" width="240" height="62" fill="#454a52"/>
             <rect x="0" y="106" width="240" height="24" fill="#e3d6b8"/>
             <path d="M0 74h240" stroke="#f0e2a0" stroke-width="2" stroke-dasharray="18 18"/>
-            <path d="M58 58h70l6-10H64z" fill="#a8222b"/><rect x="58" y="58" width="70" height="26" fill="#d9333d"/><rect x="58" y="70" width="96" height="3" fill="#fff"/>
-            <path d="M128 84V50h18l10 16v18z" fill="#d9333d"/><path d="M134 54h11l7 11h-18z" fill="#bfe3ff"/>
-            <circle cx="72" cy="86" r="6" fill="#1a1a1a"/><circle cx="142" cy="86" r="6" fill="#1a1a1a"/>
-            <circle cx="136" cy="46" r="3" fill="#ff3b47"/><circle cx="146" cy="46" r="3" fill="#5fb8ff"/>
-            <circle cx="84" cy="42" r="6" fill="#f6d2b5"/><path d="M78 40q4-12 14-6l-2 5z" fill="#d9333d"/><rect x="77" y="46" width="14" height="12" rx="4" fill="#d9333d"/>
+            <defs>
+              <pattern id="gcChequer" width="12" height="7" patternUnits="userSpaceOnUse"><rect width="12" height="7" fill="#d6262f"/><rect width="6" height="3.5" fill="#ffcc1f"/><rect x="6" y="3.5" width="6" height="3.5" fill="#ffcc1f"/></pattern>
+            </defs>
+            <!-- The fire truck, drawn like the one in the game: tray, tank, Santa's platform and cab -->
+            <g transform="translate(36 98) scale(0.8)">
+              <g fill="#161616"><circle cx="30" r="12"/><circle cx="60" r="12"/></g><g fill="#c8c8c8"><circle cx="30" r="5"/><circle cx="60" r="5"/></g>
+              <path d="M2 -14H198L207 -40H11z" fill="#8f959c"/><rect x="2" y="-14" width="196" height="4" fill="#3a3f46"/>
+              <rect x="8" y="-28" width="10" height="14" fill="#b9bec5"/>
+              <ellipse cx="7" cy="-28" rx="5.5" ry="13" fill="#d6262f" stroke="#7d848c" stroke-width="2"/>
+              <path d="M16 -54H108L117 -80H25z" fill="#a51c24"/><ellipse cx="64.5" cy="-67" rx="8" ry="5" fill="#e9e9e9"/>
+              <rect x="16" y="-54" width="92" height="40" fill="#d6262f"/><rect x="16" y="-51" width="92" height="1.5" fill="#fff"/>
+              <rect x="20" y="-39" width="41" height="15" fill="#e6e6e6"/><rect x="63" y="-39" width="41" height="15" fill="#e6e6e6"/>
+              <rect x="16" y="-22" width="92" height="7" fill="url(#gcChequer)"/>
+              <g class="gc-bulbs"><circle cx="24" cy="-53" r="2.2" class="b1"/><circle cx="42" cy="-52" r="2.2" class="b2"/><circle cx="60" cy="-53" r="2.2" class="b3"/><circle cx="78" cy="-52" r="2.2" class="b4"/><circle cx="96" cy="-53" r="2.2" class="b1"/></g>
+              <rect x="119" y="-62" width="32" height="22" fill="#a51c24"/>
+              <rect x="120" y="-50" width="16" height="22" rx="5" fill="#d9333d"/>
+              <ellipse cx="128" cy="-55" rx="7" ry="6" fill="#fff"/><circle cx="128" cy="-61" r="6" fill="#f6d2b5"/>
+              <path d="M121 -63Q127 -77 138 -69L135 -64z" fill="#d9333d"/><rect x="120" y="-65" width="16" height="3.5" fill="#fff"/><circle cx="139" cy="-69" r="2.6" fill="#fff"/>
+              <rect x="110" y="-38" width="32" height="24" fill="#d6262f"/><rect x="110" y="-22" width="32" height="7" fill="url(#gcChequer)"/>
+              <path d="M110 -41H142M111 -38V-41M141 -38V-41" stroke="#ffcc1f" stroke-width="2"/>
+              <path d="M144 -14V-74H191Q197 -72 197 -66V-14z" fill="#d6262f"/>
+              <path d="M144 -74H191L200 -92H153z" fill="#f4f4f4"/><rect x="144" y="-74" width="53" height="5" fill="#f4f4f4"/>
+              <rect x="150" y="-86" width="42" height="5" fill="#333"/><rect x="151" y="-85" width="19" height="3" fill="#ff3b47"/><rect x="172" y="-85" width="19" height="3" fill="#5fb8ff"/>
+              <rect x="158" y="-64" width="32" height="20" fill="#bfe3ff"/><rect x="160" y="-62" width="6" height="16" fill="#fff" opacity="0.55"/>
+              <rect x="144" y="-22" width="53" height="7" fill="url(#gcChequer)"/>
+              <rect x="193" y="-68" width="5" height="54" fill="#a51c24"/><rect x="193" y="-34" width="5" height="14" fill="#1e1e1e"/><circle cx="196" cy="-37" r="2.6" fill="#fff6c2"/>
+              <path d="M157 -14a15 15 0 0 1 30 0z" fill="#1a1a1a"/><circle cx="172" r="12" fill="#161616"/><circle cx="172" r="5" fill="#c8c8c8"/>
+              <rect x="190" y="-16" width="15" height="6" fill="#2a2a2a"/>
+              <path d="M198 -12L205 -14V-38L198 -41M198 -27H205" stroke="#8f959c" stroke-width="2.4" fill="none"/>
+            </g>
             <g class="gc-bulbs"><circle cx="112" cy="30" r="3.5" class="b1"/><circle cx="176" cy="22" r="3.5" class="b3"/><circle cx="194" cy="100" r="3.5" class="b2"/></g>
             <g fill="#2f6fb0"><rect x="186" y="10" width="8" height="10" rx="2"/><circle cx="190" cy="6" r="4" fill="#f1c7a0"/></g>
             <g fill="#2fa84f"><rect x="200" y="112" width="8" height="10" rx="2"/><circle cx="204" cy="108" r="4" fill="#c98d64"/></g>

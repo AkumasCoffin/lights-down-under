@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CITIES, simulate, bestRoute, score, testFlights, pickCities } from '../public/js/santa-flight.js';
+import { CITIES, simulate, bestRoute, score, pickCities, PLAN_CITIES, nextIdea, judge, better } from '../public/js/santa-flight.js';
 
 const YEAR = 2026;
 
@@ -24,10 +24,30 @@ test('a route in the wrong order is late and scores lower', () => {
   assert.ok(score(backwards, best) < 30);
 });
 
-test('every elf test flight fails, but Australia-first only just', () => {
-  const flights = testFlights(YEAR);
-  assert.equal(flights.length, 3);
-  const results = flights.map((f) => simulate(f.route, YEAR));
-  for (const r of results) assert.ok(r.onTime < r.legs.length);
-  assert.equal(results[2].legs.length - results[2].onTime, 1); // just Auckland
+test('the elves start out wrong, only ever get closer, and find a working route by tweaking', () => {
+  let found = 0;
+  const tries = [];
+  for (let run = 0; run < 20; run++) {
+    const state = { attempt: 0, failed: 0, best: null };
+    let firstWorking = null;
+    for (let n = 0; n < 1500 && firstWorking === null; n++) {
+      const idea = nextIdea(state);
+      assert.equal(idea.route.length, PLAN_CITIES.length);
+      assert.equal(new Set(idea.route.map((c) => c.id)).size, PLAN_CITIES.length);
+      assert.ok(idea.elf && idea.say && idea.short);
+      state.attempt++;
+      const result = judge(simulate(idea.route, YEAR));
+      if (n < 3) assert.ok(result.firstLate >= 0, `first ideas should fail: ${idea.short}`);
+      if (better(result, state.best)) {
+        if (state.best) assert.ok(result.reached >= state.best.reached);
+        state.best = { ids: idea.route.map((c) => c.id), ...result };
+      }
+      if (state.best.firstLate === -1) firstWorking = n + 1;
+    }
+    if (firstWorking !== null) { found++; tries.push(firstWorking); }
+  }
+  assert.ok(found === 20, `found a working route in ${found} of 20 runs`);
+  const median = tries.sort((a, b) => a - b)[Math.floor(tries.length / 2)];
+  assert.ok(median > 15, `too easy: median ${median} tries`);
+  console.log(`# working route after ${median} tries (median), range ${tries[0]}-${tries.at(-1)}`);
 });

@@ -1,5 +1,5 @@
-// Flights on the Santa Tracker map that aren't the real one: the elves' test flights in the
-// practice run, and the routes visitors plan themselves.
+// Flights on the Santa Tracker map that aren't the real one: the elves' tries while they plan
+// the route, and the routes visitors plan themselves.
 //
 // The rules: Santa flies at reindeer speed and visits each city on Christmas Eve night, between 10pm
 // and 12:30am its time (when NORAD and Google have him coming). If he gets there before 10pm he waits;
@@ -131,29 +131,86 @@ export function pickCities(n) {
   return pool.slice(0, n);
 }
 
-// ---------- The elves' test flights (the practice run plays these before the real route) ----------
-const TEST_CITIES = cities(['auckland', 'sydney', 'tokyo', 'beijing', 'bangkok', 'delhi', 'dubai', 'moscow', 'cairo', 'paris', 'london', 'rio', 'newyork', 'losangeles']);
+// ---------- The elves planning this year's route ----------
+// They don't know the route yet. They try an idea, keep the closest one so far, then tweak it
+// (and now and then try something new). Every try is judged on how far he gets before he's late.
+export const PLAN_CITIES = cities(['auckland', 'sydney', 'tokyo', 'beijing', 'bangkok', 'delhi', 'dubai', 'moscow', 'cairo', 'paris', 'london', 'rio', 'newyork', 'losangeles']);
 
-export function testFlights(year) {
-  const best = bestRoute(TEST_CITIES, year);
-  return [
-    {
-      name: 'Alphabetical order',
-      intro: 'Test flight 1: alphabetical order. Neat and tidy. What could go wrong?',
-      route: [...TEST_CITIES].sort((a, b) => a.name.localeCompare(b.name)),
-    },
-    {
-      name: 'West to east',
-      intro: 'Test flight 2: let’s try going round the world the other way!',
-      route: [...best].reverse(),
-    },
-    {
-      name: 'Australia first',
-      intro: 'Test flight 3: Australia first, obviously. The Aussie elves insisted.',
-      // Sydney then Brisbane: waiting for Brisbane's night (an hour after Sydney's) is what makes him miss Auckland.
-      route: [...cities(['sydney', 'brisbane']), ...best.filter((c) => c.country !== 'Australia')],
-    },
-  ];
+/** How a try went: cities on time before the first late one (all of them if none), and the distance. */
+export function judge(sim) {
+  const firstLate = sim.legs.findIndex((l) => !l.onTime);
+  return { reached: firstLate === -1 ? sim.legs.length : firstLate, onTime: sim.onTime, km: Math.round(sim.km), firstLate };
+}
+
+/** Is try `a` closer to a working route than `b`? Once everything's on time, shorter wins. */
+export function better(a, b) {
+  if (!b) return true;
+  if (a.reached !== b.reached) return a.reached > b.reached;
+  if (a.onTime !== b.onTime) return a.onTime > b.onTime;
+  return a.km < b.km - 1;
+}
+
+const ELVES = ['Jingles', 'Tinsel', 'Pudding', 'Sprocket', 'Holly', 'Bauble', 'Snowy', 'Pavlova', 'Lamington', 'Thongs'];
+const shuffle = (list) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+const nearestFirst = (list) => {
+  const left = [...list];
+  const out = [];
+  let from = { lat: 90, lng: 0 };
+  while (left.length) {
+    left.sort((a, b) => distanceKm(from, a) - distanceKm(from, b));
+    from = left.shift();
+    out.push(from);
+  }
+  return out;
+};
+// Fresh ideas, when tweaking isn't getting anywhere.
+const WILD = [
+  ['Alphabetical order', 'What about alphabetical order? Neat and tidy.', (l) => [...l].sort((a, b) => a.name.localeCompare(b.name))],
+  ['Closest hop each time', 'Start at the city nearest the Pole and always fly to the closest one next?', nearestFirst],
+  ['Australia first', 'Australia first, obviously. Then whatever.', (l) => [...l.filter((c) => c.country === 'Australia'), ...shuffle(l.filter((c) => c.country !== 'Australia'))]],
+  ['West to east', 'Let’s go round the world from west to east!', (l) => [...l].sort((a, b) => a.lng - b.lng)],
+  ['North to south', 'Top of the map to the bottom. Simple!', (l) => [...l].sort((a, b) => b.lat - a.lat)],
+  ['Names out of a hat', 'I’ve pulled the cities out of a hat. Let’s try that order.', shuffle],
+  ['By country', 'Sort them by country name. Very organised.', (l) => [...l].sort((a, b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name))],
+];
+
+/** The elves' next try, given how planning has gone so far ({ attempt, best, wild }). */
+export function nextIdea(state) {
+  const elf = ELVES[Math.floor(Math.random() * ELVES.length)];
+  const byId = new Map(PLAN_CITIES.map((c) => [c.id, c]));
+  const best = state.best && state.best.ids.map((id) => byId.get(id));
+  if (!best || state.attempt < 3 || Math.random() < 0.12) {
+    const [short, say, make] = WILD[(state.wild = ((state.wild ?? -1) + 1)) % WILD.length];
+    return { elf, short, say, route: make(PLAN_CITIES) };
+  }
+  const route = [...best];
+  const n = route.length;
+  const pick = (not) => { let j; do j = Math.floor(Math.random() * n); while (j === not); return j; };
+  const late = state.best.firstLate;
+  const roll = Math.random();
+  if (late > 0 && roll < 0.45) {
+    // He got to the city he was late to after its night: try fitting it in somewhere earlier.
+    const j = Math.floor(Math.random() * late);
+    const [c] = route.splice(late, 1);
+    route.splice(j, 0, c);
+    return { elf, short: `${c.name} sooner`, say: `We were late to ${c.name}. What if we go there before ${best[j].name}?`, route };
+  }
+  if (roll < 0.75) {
+    const i = Math.floor(Math.random() * n);
+    const [c] = route.splice(i, 1);
+    const j = pick(i);
+    route.splice(j, 0, c);
+    const after = route[j + 1];
+    return { elf, short: `Move ${c.name}`, say: after ? `Same as our closest, but ${c.name} just before ${after.name}?` : `Same as our closest, but leave ${c.name} till last?`, route };
+  }
+  const i = Math.floor(Math.random() * n);
+  const j = pick(i);
+  [route[i], route[j]] = [route[j], route[i]];
+  return { elf, short: `Swap ${route[j].name} and ${route[i].name}`, say: `Take our closest one and swap ${route[j].name} with ${route[i].name}?`, route };
 }
 
 // ---------- Flying a route on the map ----------

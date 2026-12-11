@@ -18,6 +18,7 @@ const VIEWS = [
   { id: 'approved', label: 'On the map' },
   { id: 'rejected', label: 'Taken down' },
   { id: 'streets', label: 'Light streets' },
+  { id: 'players', label: 'Game players' },
   { id: 'settings', label: 'Accounts' },
 ];
 
@@ -135,6 +136,7 @@ function renderToolbar() {
 async function renderView() {
   if (state.view === 'settings') return renderSettings();
   if (state.view === 'streets') return renderStreets();
+  if (state.view === 'players') return renderPlayers();
   // Tabs can be switched while this loads: only the latest choice gets drawn, with its own buttons.
   const { view, season } = state;
   const stale = () => state.view !== view || state.season !== season;
@@ -159,6 +161,43 @@ async function renderView() {
     return;
   }
   content.replaceChildren(h('div', { class: 'queue' }, data.displays.map((d) => reviewCard(d, view))));
+}
+
+// ---------- Games leaderboard players ----------
+async function renderPlayers(q = '') {
+  const data = await guarded(() => api(`/api/admin/game-players?q=${encodeURIComponent(q)}`));
+  if (!data || state.view !== 'players') return;
+  const search = h('input', { class: 'input', type: 'search', placeholder: 'Find a name', value: q, 'aria-label': 'Find a player by name' });
+  let t;
+  search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => renderPlayers(search.value.trim()).then(() => { const s = content.querySelector('input[type=search]'); s?.focus(); s?.setSelectionRange(s.value.length, s.value.length); }), 300); });
+  const list = data.players.length ? h('ul', { class: 'user-list' }, data.players.map((p) => {
+    const notice = h('span', { class: 'notice', 'aria-live': 'polite' });
+    const act = (label, body, confirmText) => {
+      const b = h('button', { class: 'btn btn-ghost', type: 'button' }, label);
+      b.addEventListener('click', async () => {
+        if (confirmText && b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = confirmText; b.className = 'btn btn-confirm'; return; }
+        try {
+          await guarded(() => (body === 'delete'
+            ? api(`/api/admin/game-players/${p.id}`, { method: 'DELETE' })
+            : api(`/api/admin/game-players/${p.id}`, { method: 'PATCH', body })));
+          renderPlayers(search.value.trim());
+        } catch (err) { notice.textContent = err.message; }
+      });
+      return b;
+    };
+    return h('li', null,
+      h('div', { class: 'who' }, h('strong', null, p.name, p.hidden ? ' (hidden)' : ''),
+        h('span', null, `Stars: Street ${p.stars.street}, Dash ${p.stars.dash}, Fire Truck ${p.stars.fire}. Joined ${ago(p.createdAt)}, last played ${ago(p.seenAt)}`)),
+      h('div', { class: 'row-actions' },
+        act(p.hidden ? 'Show on boards' : 'Hide from boards', { hidden: !p.hidden }),
+        act('Reset scores', { resetScores: true }, 'Confirm reset'),
+        h('span', { class: 'btn-danger' }, act('Remove', 'delete', 'Confirm remove')),
+        notice));
+  })) : h('p', { class: 'empty-state' }, q ? 'No players match that name.' : 'No one has joined the games leaderboard yet.');
+  content.replaceChildren(h('section', { class: 'card' },
+    h('h2', null, 'Game players'),
+    h('p', null, `${data.total} on the games leaderboard. Hide a rude name or silly score from the boards, reset someone’s scores, or remove them altogether. Hidden players can still play; they just don’t show.`),
+    search, list));
 }
 
 // ---------- Light streets ----------

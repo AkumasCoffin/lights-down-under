@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Games leaderboard · Lights Down Under</title>
+  <meta name="description" content="Who’s got the most stars in Light Up the Street, Summer Christmas Dash and Santa’s Fire Truck Run.">
+  <meta property="og:title" content="Games leaderboard · Lights Down Under">
+  <meta property="og:description" content="Who’s got the most stars in the Lights Down Under Christmas games.">
+  <meta name="theme-color" content="#0b1a2a">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/vendor/fonts/files/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/vendor/fonts/standard.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/christmas-art.css">
+  <link rel="stylesheet" href="/css/games.css">
+  <link rel="stylesheet" href="/css/leaderboard.css">
+  <script type="module" src="/js/leaderboard.js"></script>
+  <script defer src="https://analytics.forcequit.xyz/script.js" data-website-id="cebbd333-f5be-4e92-a5e3-5ddc4212beb7" data-domains="ldu.forcequit.xyz"></script>
+</head>
+<body class="page games-page lb-page">
+  <canvas class="snow" id="snow" aria-hidden="true"></canvas>
+  <header class="page-top">
+    <div class="brand">
+      <a class="wordmark" href="/">Lights Down Under</a>
+      <span class="maker"><span class="maker-dash">- </span>Forcequit</span>
+    </div>
+    <a class="btn near-me santa-btn" href="/santa" aria-label="Santa Tracker and Countdown" title="Santa Tracker &amp; Countdown">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9l1.5 6H7a4 4 0 0 1-4-4z"/><path d="M2 18h13a3 3 0 0 0 3-3"/><path d="M14 6l4-2 4 2-4 2z"/><path d="M18 8v4"/></svg><span class="near-me-label">Santa Tracker</span>
+    </a>
+    <a class="btn near-me discord-btn" href="https://discord.forcequit.xyz" target="_blank" rel="noopener" aria-label="Join the Discord">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h.01M15 10.5h.01"/></svg><span class="near-me-label">Discord</span>
+    </a>
+    <a class="btn" href="/games">All games</a>
+    <div class="festoon" id="festoon" aria-hidden="true"></div>
+  </header>
+
+  <main class="lb-main" id="main">
+    <div class="lb-head">
+      <h1>Leaderboard</h1>
+      <nav class="lb-games" id="games" aria-label="Games"></nav>
+      <div class="lb-side" data-lb="nolink"></div>
+    </div>
+
+    <section class="lb-board" id="board" aria-live="polite">
+      <p class="lb-loading">Loading…</p>
+    </section>
+  </main>
+</body>
+</html>

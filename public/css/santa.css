@@ -49,6 +49,18 @@
 .stat-tag strong { font-size: 1.15rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stat-tag small { color: #6d5a45; font-size: 0.875rem; }
 
+/* The elves' closest route so far, stop by stop */
+.route-stops { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: stop; display: grid; gap: 1px; font-size: 0.875rem; }
+.route-stop { counter-increment: stop; display: flex; gap: 8px; align-items: baseline; padding: 2px 0; border-bottom: 1px dotted #e0d2b8; }
+.route-stop:last-child { border-bottom: 0; }
+.route-stop::before { content: counter(stop); min-width: 1.4em; text-align: right; color: #a8957c; font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
+.route-name { flex: 1; font-weight: 700; }
+.route-how { font-size: 0.8125rem; white-space: nowrap; }
+.route-stop--ok .route-how { color: #2f7d32; }
+.route-stop--late .route-name, .route-stop--late .route-how { color: #c62828; }
+.route-stop--untried { color: #a8957c; }
+.route-stop--untried .route-name { font-weight: 500; }
+
 /* ---------- Two layouts: countdown first (before take-off), the live map first (from take-off) ---------- */
 .santa-main { display: flex; flex-direction: column; }
 .is-countdown .hero-status, .is-countdown .hero-countdown { display: none; }

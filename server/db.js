@@ -158,6 +158,30 @@ const migrations = [
   `
   ALTER TABLE displays ADD COLUMN donation_url TEXT;   -- 'https://…', only kept with the 'charity' feature
   `,
+  // 7: the games leaderboard. Players are a username and a code; see server/games.js.
+  `
+  CREATE TABLE game_players (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    code_hash  TEXT NOT NULL UNIQUE,         -- keyed hash of the player's code, never the code
+    hidden     INTEGER NOT NULL DEFAULT 0,   -- moderators can take a name off the boards
+    ip_hash    TEXT,
+    created_at INTEGER NOT NULL,
+    seen_at    INTEGER NOT NULL
+  );
+
+  CREATE TABLE game_scores (
+    player_id  INTEGER NOT NULL REFERENCES game_players(id) ON DELETE CASCADE,
+    game       TEXT NOT NULL CHECK (game IN ('street', 'dash', 'fire')),
+    level      INTEGER NOT NULL,
+    stars      INTEGER NOT NULL DEFAULT 0,
+    score      INTEGER NOT NULL DEFAULT 0,
+    time       REAL,                         -- seconds, for games that time a level
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (player_id, game, level)
+  );
+  CREATE INDEX game_scores_game ON game_scores(game);
+  `,
 ];
 
 const { user_version: version } = db.prepare('PRAGMA user_version').get();

@@ -3,7 +3,7 @@
 // new, or sends data to a new service, update the privacy policy in the same change.
 import { config } from './config.js';
 
-export const LEGAL_UPDATED = '10 December 2026';
+export const LEGAL_UPDATED = '11 December 2026';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -58,6 +58,10 @@ export function privacyBody() {
     </ul>
     <p>We remove the hidden information photos carry, including the GPS location and camera details, before storing them.</p>
     <p>Your email is used only to send you the private link for editing your display, and to tell you when it’s live. We don’t add you to a mailing list.</p>
+    <h3>When you play the games</h3>
+    <p>Your best scores are saved in your own browser (local storage) and aren’t sent to us unless you add them to the leaderboard.</p>
+    <p>If you add them, we store the name you pick, your best stars and score for each level, and when you joined and last played. The name, stars and scores are shown publicly on the leaderboard. You get a code to use on other devices: your browser keeps it, and we only store a scrambled version (a keyed hash) that can’t be turned back into it. We also keep a hash of your IP address from when you joined, to deal with abuse.</p>
+    <p>If you ask us to email you the code, we use your email address to send that one email and don’t keep it.</p>
     <h3>Moderator accounts</h3>
     <p>Moderators sign in with an email address and password. We store the email and a secure hash of the password, never the password itself, plus a sign-in cookie that lasts ${config.sessionDays} days.</p>
 
@@ -75,6 +79,7 @@ export function privacyBody() {
       <li>Displays stay on the map for the season they were added in. After that they’re kept so their owners can relist them next year, and so past suburb pages keep working. You can ask us to delete yours any time.</li>
       <li>Ratings, visits and view counts are kept with the display and deleted when it is.</li>
       <li>Expired moderator sign-ins are cleared automatically.</li>
+      <li>Leaderboard names and scores are kept until you leave the leaderboard or a moderator removes them.</li>
     </ul>
 
     <h2 id="choices">Your choices</h2>
@@ -82,11 +87,12 @@ export function privacyBody() {
       <li><strong>Change or take down your display:</strong> use the edit link we emailed you. If you didn’t give an email, or lost the link, ${contact()} and we’ll help once we’re sure it’s yours.</li>
       <li><strong>Your house was added by someone else:</strong> ${legal()} with the address and we’ll take it down.</li>
       <li><strong>See or correct what we hold about you:</strong> ${legal()}. We’ll reply within 30 days.</li>
+      <li><strong>Take your name off the games leaderboard:</strong> press your name beside the levels in any game, then “Leave the leaderboard”. Your name and scores are deleted from our server straight away.</li>
       <li><strong>Clear your browser’s cookie and storage</strong> to remove your voter cookie and saved trail. Your past ratings stay counted, but can no longer be linked to you.</li>
     </ul>
 
     <h2 id="children">Children</h2>
-    <p>The map is for families, but adding a display or giving an email is for adults. If you’re under 18, ask a parent or carer to add your display.</p>
+    <p>The map is for families, but adding a display or giving an email is for adults. If you’re under 18, ask a parent or carer to add your display. Anyone can join the games leaderboard, which only asks for a made-up name; don’t use your real full name.</p>
 
     <h2 id="complaints">Questions and complaints</h2>
     <p>For anything about your privacy, ${legal()}. If you’re not happy with our answer, you can complain to the <a href="https://www.oaic.gov.au/privacy/privacy-complaints" rel="noopener">Office of the Australian Information Commissioner</a>.</p>

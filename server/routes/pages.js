@@ -334,7 +334,7 @@ export default async function pageRoutes(app) {
   app.get('/santa/index.html', async (request, reply) => reply.redirect('/santa', 301));
 
   // The games: a page listing them at /games, and each game under it (files in public/games/).
-  const gamePages = { '/games': 'index.html', '/games/street': 'street/index.html', '/games/dash': 'dash/index.html', '/games/firetruck': 'firetruck/index.html' };
+  const gamePages = { '/games': 'index.html', '/games/street': 'street/index.html', '/games/dash': 'dash/index.html', '/games/firetruck': 'firetruck/index.html', '/games/leaderboard': 'leaderboard/index.html' };
   const gameHtml = new Map();
   for (const [url, file] of Object.entries(gamePages)) {
     app.get(url, async (request, reply) => {
@@ -377,7 +377,7 @@ export default async function pageRoutes(app) {
 
   app.get('/sitemap.xml', async (request, reply) => {
     const season = currentSeason();
-    const urls = [abs('/'), abs('/santa'), abs('/games'), abs('/games/street'), abs('/games/dash'), abs('/games/firetruck'), abs('/terms'), abs('/privacy')];
+    const urls = [abs('/'), abs('/santa'), abs('/games'), abs('/games/street'), abs('/games/dash'), abs('/games/firetruck'), abs('/games/leaderboard'), abs('/terms'), abs('/privacy')];
     for (const state of STATES) {
       const suburbs = suburbsIn(state, season);
       if (!suburbs.length) continue;

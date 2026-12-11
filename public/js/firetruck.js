@@ -371,12 +371,14 @@ throwBtn.addEventListener('pointercancel', (e) => { if (e.pointerId === throwPoi
 
 // Space: hold to charge, let go to throw at the mouse (or wherever you last aimed).
 addEventListener('keydown', (e) => {
+  if (e.target.closest?.('dialog, input, textarea')) return; // typing in the leaderboard dialog
   if (e.code === 'Space') {
     if (state === 'running') { e.preventDefault(); if (!e.repeat && !charge) startCharge(); }
     else if ((state === 'ready' || state === 'over') && !e.target.closest('button, a, input')) { e.preventDefault(); start(); }
   }
   if ((e.code === 'KeyP' || e.code === 'Escape') && state === 'running') pause();
 });
+addEventListener('ldu-dialog-open', () => { if (state === 'running') pause(); });
 addEventListener('keyup', (e) => {
   if (e.code === 'Space' && state === 'running' && charge && aimPointer === null && throwPointer === null) release(aim || hover);
 });
@@ -399,6 +401,9 @@ function renderLevels() {
     b.addEventListener('click', () => { setUp(i); showStart(); });
     return b;
   }));
+  // When the levels are a row you swipe along, keep the current one in view
+  const nav = $('towns'); const cur = nav.querySelector('.is-current');
+  if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
 }
 
 function showStart() {

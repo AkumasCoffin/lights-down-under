@@ -9,5 +9,6 @@ if (total) document.getElementById('streetBest').textContent = `Your stars: ${to
 const fire = readBest('fire-best', {});
 const fireStars = Object.values(fire).reduce((n, t) => n + (t.stars || 0), 0);
 if (fireStars) document.getElementById('fireBest').textContent = `Your stars: ${fireStars} of 9`;
-const dash = readBest('dash-best', 0);
-if (dash) document.getElementById('dashBest').textContent = `Your best run: ${dash.toLocaleString('en-AU')}`;
+const dash = readBest('dash-levels', {});
+const dashStars = Object.values(dash).reduce((n, t) => n + (t.stars || 0), 0);
+if (dashStars) document.getElementById('dashBest').textContent = `Your stars: ${dashStars} of 18`;

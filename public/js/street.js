@@ -1,6 +1,7 @@
 // Light Up the Street: decorate each house, keep to the budget and the fuses, then switch on for the judges.
 import { h } from './dom.js';
 import { setUpPage, readBest, saveBest, REDUCED } from './games-common.js';
+import { mountFinishNudge } from './player.js';
 import {
   SLOTS, SLOT_IDS, ITEMS, COLOURS, STREETS, REQUESTS, powerOf, costOf, scoreHouse, streetScore, bestPossible, starsFor,
 } from './street-rules.js';
@@ -237,10 +238,13 @@ function renderLevels() {
     const b = h('button', {
       type: 'button', class: `level-btn${i === level ? ' is-current' : ''}`, 'aria-pressed': String(i === level), disabled: unlocked(i) ? null : '',
       'aria-label': `${s.name}${unlocked(i) ? `, ${stars} of 3 stars` : ', locked'}`,
-    }, h('span', { class: 'level-num' }, String(i + 1)), h('span', { class: 'level-stars', 'aria-hidden': 'true' }, unlocked(i) ? '★★★'.slice(0, stars) + '☆☆☆'.slice(stars) : 'Locked'));
+    }, h('span', { class: 'level-num' }, s.name), h('span', { class: 'level-stars', 'aria-hidden': 'true' }, unlocked(i) ? '★★★'.slice(0, stars) + '☆☆☆'.slice(stars) : 'Locked'));
     b.addEventListener('click', () => loadLevel(i));
     return b;
   }));
+  // When the levels are a row you swipe along, keep the current one in view
+  const nav = $('levels'); const cur = nav.querySelector('.is-current');
+  if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
 }
 
 function loadLevel(i) {
@@ -421,6 +425,8 @@ function showResults(results) {
   const best = bestFor(level);
   const stars = starsFor(score, best);
   const before = bestStars[level] || 0;
+  const bestScores = readBest('street-scores', {});
+  if (score > (bestScores[level] || 0)) { bestScores[level] = score; saveBest('street-scores', bestScores); }
   // Saved even with no stars, so a street you've played stays open to replay.
   if (stars > before || !(level in bestStars)) { bestStars[level] = Math.max(stars, before); saveBest('street-stars', bestStars); }
   renderLevels();
@@ -429,6 +435,7 @@ function showResults(results) {
   again.addEventListener('click', () => { setNight(false); $('results').hidden = true; });
   const nextBtn = next ? h('button', { type: 'button', class: 'btn btn-primary' }, `Next: ${STREETS[level + 1].name}`) : null;
   nextBtn?.addEventListener('click', () => loadLevel(level + 1));
+  const nudge = h('div', { class: 'lb-finish' });
   $('results').replaceChildren(
     h('div', { class: 'results-stars', 'aria-label': `${stars} of 3 stars` }, ...[0, 1, 2].map((i) => h('span', { class: i < stars ? 'is-on' : '', 'aria-hidden': 'true' }, '★'))),
     h('h2', null, `${street().name}: ${score} out of 100`),
@@ -436,7 +443,9 @@ function showResults(results) {
       : `The elves reckon they could get ${best} on this budget. ${stars ? 'Reckon you can get closer?' : 'Get a star to unlock the next street.'}`),
     h('ul', { class: 'results-list' }, ...street().houses.map(([owner], i) => h('li', null, h('strong', null, `${owner}: ${results[i].score}`), ` ${results[i].comment}`))),
     h('div', { class: 'results-actions' }, again, nextBtn,
-      level + 1 >= STREETS.length && stars ? h('span', { class: 'results-done' }, 'That’s every street done. Merry Christmas, legend!') : null));
+      level + 1 >= STREETS.length && stars ? h('span', { class: 'results-done' }, 'That’s every street done. Merry Christmas, legend!') : null),
+    nudge);
+  mountFinishNudge(nudge);
   $('results').hidden = false;
   $('results').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'nearest' });
 }

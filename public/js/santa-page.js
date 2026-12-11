@@ -1,13 +1,14 @@
 // The Santa Tracker page: Santa's sleigh following midnight west around the world on Christmas Eve,
 // on our own drawn world map (santa-map.js), with day and night, penguins and elves.
-// Before take-off the practice run plays: the elves' test flights, then the real route sped up.
-// Visitors can also plan a route themselves and get a score (santa-flight.js). ?demo starts on the practice run.
+// Before take-off the elves are still planning the route: they keep trying routes and keep the closest
+// one so far. Visitors can also plan a route themselves and get a score (santa-flight.js).
+// ?demo starts on the route planning.
 import { h, api } from './dom.js';
 import { mountFestoon } from './lights.js';
 import { buildJourney, santaAt, christmasMidnight } from './santa-route.js';
 import { drawWorld, project, nightPath, xmasBand, routePath, isNight, HEIGHT, WIDTH } from './santa-map.js';
 import * as art from './santa-art.js';
-import { simulate, bestRoute, score, rating, pickCities, testFlights, fly, cities as citiesById, ON_TIME, EARLY } from './santa-flight.js';
+import { simulate, bestRoute, score, rating, pickCities, PLAN_CITIES, nextIdea, judge, better, fly, cities as citiesById, ON_TIME, EARLY } from './santa-flight.js';
 
 mountFestoon(document.getElementById('festoon'));
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,12 +19,11 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 for (const el of document.querySelectorAll('[data-art]')) el.innerHTML = art[el.dataset.art];
 
-// ---------- The clock (real, or a sped-up practice run) ----------
-// Until Santa actually takes off, the page plays the practice run by itself; a button swaps
-// between that and the real tracker. ?demo always starts with the practice run.
+// ---------- The clock ----------
+// Until Santa actually takes off, the map shows the elves planning his route; a button swaps
+// between that and the real tracker. ?demo always starts with the planning.
 const ASKED_DEMO = new URLSearchParams(location.search).has('demo');
-const DEMO_MS = 150_000; // the real route, in two and a half minutes
-let takeover = false; // true while a test flight or the route planner has the map
+let takeover = false; // true while the elves' planning or the visitor's planner has the map
 let DEMO = false;
 let journey = buildJourney(new Date().getFullYear());
 let clock = () => Date.now();
@@ -159,7 +159,7 @@ function setStats(stats) {
   const key = JSON.stringify(stats);
   if (key === lastStats) return;
   lastStats = key;
-  $('stats').replaceChildren(...stats.map((x) => stat(...x)));
+  $('stats').replaceChildren(...stats.map((x) => (x[0] === 'route' ? routeCard(x[1]) : stat(...x))));
 }
 
 function update() {
@@ -200,7 +200,7 @@ function update() {
     stats.push(['Stops tonight', journey.stops.length.toLocaleString('en-AU'), 'including Christmas lights on our map']);
   } else if (s.phase === 'after') {
     status = 'Santa is home at the North Pole, having a well-earned nap. Merry Christmas!';
-    countdown = DEMO ? 'That’s the whole night! The demo starts again in a moment.' : `Next take-off in ${inWords(buildJourney(new Date(now).getFullYear() + 1).takeoff - now)}`;
+    countdown = `Next take-off in ${inWords(buildJourney(new Date(now).getFullYear() + 1).takeoff - now)}`;
     stats.push(['Presents delivered', (journey.stops.length * PRESENTS_PER_STOP).toLocaleString('en-AU')]);
     stats.push(['Stops made', journey.stops.length.toLocaleString('en-AU')]);
   } else {
@@ -211,13 +211,6 @@ function update() {
     if (where) stats.push(['Last stop', placeOf(where), `${timeIn(where.tz, now)} there now`]);
     if (s.next) stats.push(['Next stop', placeOf(s.next), `in ${inWords(s.next.at - now)}`]);
     stats.push(['Stops made', `${s.done} of ${journey.stops.length}`]);
-  }
-  // During a practice run, the hero still counts down to the real take-off.
-  if (DEMO) {
-    const real = Date.now();
-    countdown = real < journey.takeoff
-      ? `This is a practice run. The real take-off is in ${inWords(journey.takeoff - real)}.`
-      : real < journey.landing ? 'This is a practice run. Santa is really flying right now!' : 'This is a practice run of Santa’s night.';
   }
   // Only touch the page when something visible changed.
   const key = JSON.stringify([status, countdown, stats]);
@@ -295,13 +288,14 @@ function snow() {
   }());
 }
 
-// ---------- Practice run or the real thing ----------
+// ---------- The elves' planning, or the real thing ----------
 function clearLog() {
   $('log').replaceChildren(h('li', { class: 'log-empty' }, 'Nothing yet. He’s still at the workshop.'));
 }
-/** Back to Santa's real route on the map (after a test flight or the planner), from a fresh start. */
+/** Back to Santa's real route on the map (after the planning or the planner), from a fresh start. */
 function showJourney() {
   takeover = false;
+  $('ghosts').replaceChildren();
   $('stamp').hidden = true;
   $('simClock').hidden = true;
   $('xmasBand').setAttribute('hidden', '');
@@ -316,21 +310,13 @@ function showJourney() {
   lastDone = current.done;
 }
 
-function startDemoClock() {
-  const from = journey.takeoff - 3 * 60_000;
-  const span = journey.landing + 10 * 60_000 - from;
-  const began = Date.now();
-  clock = () => from + (Math.min(1, (Date.now() - began) / DEMO_MS)) * span;
-  $('demoBadge').textContent = `Practice run: the real route, ${Math.round(span / DEMO_MS)} times faster`;
-}
-
 function setMode(demo) {
   DEMO = demo;
   stopPractice();
   closePlanner(false);
   $('demoBadge').hidden = !demo;
   const btn = $('modeBtn');
-  btn.textContent = demo ? 'Show the real tracker' : 'Watch a practice run';
+  btn.textContent = demo ? 'Show the real tracker' : 'Watch the elves plan the route';
   btn.setAttribute('aria-pressed', String(demo));
   if (demo) {
     practice();
@@ -345,7 +331,7 @@ function setMode(demo) {
   }
 }
 
-// ---------- Cities on the map, for test flights and the planner ----------
+// ---------- Cities on the map, for the elves' tries and the planner ----------
 const wait = (ms, token) => new Promise((resolve) => setTimeout(() => resolve(token.live), ms));
 /** The clock in a city at a moment: "11pm, 24 Dec", "1:30am, 25 Dec". */
 function timeText(ms, tz) {
@@ -471,69 +457,117 @@ function logLeg(leg, i) {
   while (log.children.length > 8) log.lastChild.remove();
 }
 
-// ---------- The practice run: three test flights that go wrong, then the real route ----------
+// ---------- The elves planning the route ----------
+// They don't know it yet. Each try flies until the first city he'd be late to (then it's scrapped),
+// the closest one so far is listed stop by stop beside the map, and they keep going: once one works, they look
+// for a shorter one. How far they've got is kept in this browser, so it carries on next visit.
+const PLANNING_KEY = 'ldu-santa-planning';
+const PLAN_IDS = PLAN_CITIES.map((c) => c.id).join();
+function loadPlanning() {
+  try {
+    const s = JSON.parse(localStorage.getItem(PLANNING_KEY));
+    if (s && s.year === journey.year && s.cities === PLAN_IDS) return s;
+  } catch { /* start again */ }
+  return { year: journey.year, cities: PLAN_IDS, attempt: 0, failed: 0, best: null };
+}
+function savePlanning(state) {
+  try { localStorage.setItem(PLANNING_KEY, JSON.stringify(state)); } catch { /* fine */ }
+}
+
 let practiceToken = null;
 function stopPractice() {
   if (practiceToken) practiceToken.live = false;
   practiceToken = null;
 }
 
-async function testFlight(t, n, total, token) {
+const N_PLAN = PLAN_CITIES.length;
+/** The closest route the elves have found so far, stop by stop. */
+function routeCard(best) {
+  const head = h('span', { class: 'stat-label' }, 'Closest route so far');
+  if (!best) return h('li', { class: 'stat-tag route-card' }, head, h('strong', null, 'None yet'));
+  const byId = new Map(PLAN_CITIES.map((c) => [c.id, c]));
+  const works = best.firstLate === -1;
+  const stops = best.ids.map((id, i) => {
+    const c = byId.get(id);
+    const how = works || i < best.firstLate ? 'ok' : i === best.firstLate ? 'late' : 'untried';
+    return h('li', { class: `route-stop route-stop--${how}` },
+      h('span', { class: 'route-name' }, c.name),
+      h('span', { class: 'route-how' }, how === 'ok' ? 'on time' : how === 'late' ? (best.lateBy ? hoursLate(best.lateBy) : 'late') : 'not reached'));
+  });
+  return h('li', { class: 'stat-tag route-card' }, head,
+    h('strong', null, works ? `All ${N_PLAN} on time` : `${best.reached} of ${N_PLAN} on time`),
+    works ? h('small', null, `${best.km.toLocaleString('en-AU')} km. Looking for shorter.`) : null,
+    h('ol', { class: 'route-stops' }, stops));
+}
+
+async function tryRoute(state, token) {
   takeover = true;
   $('stamp').hidden = true;
   $('routeDone').setAttribute('d', '');
   $('routeNext').setAttribute('d', '');
   clearLog();
-  const sim = simulate(t.route, journey.year);
-  const els = drawCities(t.route);
-  let late = 0;
+  const idea = nextIdea(state);
+  state.attempt++;
+  savePlanning(state);
+  const sim = simulate(idea.route, journey.year);
+  const result = judge(sim);
+  // Fly it only as far as the first city he'd be late to: that's where the elves give up on it.
+  const shown = result.firstLate === -1 ? sim : { ...sim, legs: sim.legs.slice(0, result.firstLate + 1), end: sim.legs[result.firstLate].deliver };
+  $('ghosts').replaceChildren();
+  const els = drawCities(idea.route);
   let onTime = 0;
   const show = () => setStats([
-    ['Test flight', t.name, `${n} of ${total}`],
-    ['On time', `${onTime} of ${t.route.length}`],
-    ['Late', String(late), late ? 'kids woke up to no presents' : null],
-  ].map((s) => s.filter((v) => v !== null)));
+    ['Trying route', `#${state.attempt.toLocaleString('en-AU')}`, `${idea.short}: ${onTime} on time so far`],
+    ['Failed routes', state.failed.toLocaleString('en-AU')],
+    ['route', state.best],
+  ]);
   lastStats = '';
   show();
-  $('status').textContent = `Practice run: test flight ${n}, ${t.name.toLowerCase()}.`;
-  $('demoBadge').textContent = `Practice run: test flight ${n} of ${total}`;
-  sayElf(t.intro);
-  const done = await fly(sim, flightView(els, (leg, i) => {
-    if (leg.onTime) onTime++; else late++;
+  $('status').textContent = `Route planning in progress: the elves are trying route ${state.attempt}.`;
+  $('demoBadge').textContent = 'Route planning in progress';
+  sayElf(`${idea.elf}: ${idea.say}`);
+  const done = await fly(shown, flightView(els, (leg, i) => {
+    if (leg.onTime) onTime++;
     show();
     logLeg(leg, i);
-  }), token, { msPerHour: REDUCED ? 300 : 1200, speed: () => simSpeed });
+  }), token, { msPerHour: REDUCED ? 150 : 450, speed: () => simSpeed });
   if (!done) return false;
-  const bad = t.route.length - sim.onTime;
-  sayElf(bad === 1
-    ? `Rejected! So close: he was late to ${sim.legs.find((l) => !l.onTime).city.name}. Midnight gets there first!`
-    : `Rejected! He was late to ${bad} of ${t.route.length} cities. Back to the drawing board.`);
-  stamp('Rejected', false);
-  const ghost = document.createElementNS(SVG_NS, 'path');
-  ghost.setAttribute('class', `ghost ghost--${n}`);
-  ghost.setAttribute('d', routePath(t.route));
-  $('ghosts').append(ghost);
-  return wait(3200, token);
+
+  const was = state.best;
+  const closer = better(result, was);
+  if (closer) state.best = { ids: idea.route.map((c) => c.id), ...result, lateBy: result.firstLate === -1 ? 0 : sim.legs[result.firstLate].late };
+  const works = result.firstLate === -1;
+  if (!works || !closer) state.failed++;
+  savePlanning(state);
+  if (works && closer && (!was || was.firstLate !== -1)) {
+    stamp('It works!', true);
+    sayElf(`Every city on time! ${idea.elf} found one that works. Now let’s see if there’s a shorter way round.`);
+  } else if (works && closer) {
+    stamp('Shorter!', true);
+    sayElf(`Still every city on time, and ${(was.km - result.km).toLocaleString('en-AU')} km shorter. That’s our closest now.`);
+  } else if (works) {
+    stamp('Rejected', false);
+    sayElf(`Every city on time, but ${(result.km - was.km).toLocaleString('en-AU')} km longer than our best one. Scrap it.`);
+  } else {
+    const late = sim.legs[result.firstLate];
+    stamp('Rejected', false);
+    sayElf(closer
+      ? `Late to ${late.city.name}, ${hoursLate(late.late)}. But that’s the closest yet: ${result.reached} of ${N_PLAN} on time first.`
+      : `Late to ${late.city.name}, ${hoursLate(late.late)}. Back to the drawing board.`);
+  }
+  lastStats = '';
+  setStats([['Tried', `${state.attempt.toLocaleString('en-AU')} routes`], ['Failed routes', state.failed.toLocaleString('en-AU')], ['route', state.best]]);
+  return wait(closer ? 3200 : 2000, token);
 }
 
 async function practice() {
   const token = { live: true };
   practiceToken = token;
+  const state = loadPlanning();
+  $('ghosts').replaceChildren();
+  $('demoBadge').textContent = 'Route planning in progress';
   while (token.live) {
-    $('ghosts').replaceChildren();
-    const flights = testFlights(journey.year);
-    for (const [i, t] of flights.entries()) {
-      if (!(await testFlight(t, i + 1, flights.length, token))) return;
-    }
-    // The real plan: follow midnight west around the world.
-    $('ghosts').replaceChildren();
-    startDemoClock();
-    showJourney();
-    sayElf('Final plan: follow midnight, west around the world. Here goes the whole night!');
-    if (!(await wait(DEMO_MS + 1500, token))) return;
-    stamp('Approved', true);
-    sayElf('Approved! Every home on time. That’s the route for Christmas Eve.');
-    if (!(await wait(4000, token))) return;
+    if (!(await tryRoute(state, token))) return;
   }
 }
 
@@ -702,7 +736,7 @@ function renderPlan(liveSim) {
     b.addEventListener('click', onClick);
     return b;
   };
-  const head = h('div', { class: 'plan-head' }, h('h3', null, 'Plan Santa’s route'), btn('Back to the practice run', () => closePlanner(), { class: 'plan-close' }));
+  const head = h('div', { class: 'plan-head' }, h('h3', null, 'Plan Santa’s route'), btn('Back to the elves’ planning', () => closePlanner(), { class: 'plan-close' }));
   let bestScore = 0;
   try { bestScore = Number(localStorage.getItem(BEST_KEY(plan.size))) || 0; } catch { /* fine */ }
 
@@ -819,7 +853,7 @@ function setLayout(countdown) {
   if (countdown) {
     countdownWords();
     countdownTick();
-    setMode(true); // the map at the bottom is the practice run
+    setMode(true); // the map at the bottom shows the elves planning the route
   } else {
     setMode(first && ASKED_DEMO); // from take-off: the real tracker
     if (!first) sayElf('Ho ho ho! He’s off! This is the real thing now.');
@@ -840,7 +874,7 @@ async function start() {
   setLayout(Date.now() < journey.takeoff);
   $('modeBtn').addEventListener('click', () => setMode(!DEMO));
   $('planBtn').addEventListener('click', openPlanner);
-  // "Watch a practice run" glides down to the map (it jumps for people who prefer less motion).
+  // "Watch the elves plan the route" glides down to the map (it jumps for people who prefer less motion).
   document.querySelector('.cd-demo-link').addEventListener('click', (e) => {
     e.preventDefault();
     $('practice').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });

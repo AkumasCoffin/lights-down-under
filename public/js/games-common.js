@@ -57,4 +57,6 @@ export function readBest(key, fallback = 0) {
 }
 export function saveBest(key, value) {
   try { localStorage.setItem(`ldu-game-${key}`, JSON.stringify(value)); } catch { /* storage blocked */ }
+  // The leaderboard (player.js) listens for this, to send new bests up if you've joined
+  dispatchEvent(new CustomEvent('ldu-scores-saved', { detail: { key } }));
 }
