@@ -53,11 +53,17 @@
 
     <div class="dash-stage fire-stage" id="stage">
       <canvas id="game" aria-label="Santa’s Fire Truck Run. Tap or click a kid to throw lollies to them." role="img"></canvas>
-      <div class="dash-hud" aria-hidden="true">
-        <span class="hud-pill"><span>Score</span><strong id="score">0</strong></span>
-        <span class="hud-pill"><span>Streak</span><strong id="streak">×1</strong></span>
-        <span class="hud-pill"><span>Lollies</span><strong id="bags">0</strong></span>
-        <span class="hud-pill hud-best"><span>Kids</span><strong id="served">0</strong></span>
+      <div class="dash-hud">
+        <span class="hud-pill" aria-hidden="true"><span>Score</span><strong id="score">0</strong></span>
+        <span class="hud-pill" aria-hidden="true"><span>Streak</span><strong id="streak">×1</strong></span>
+        <span class="hud-pill" aria-hidden="true"><span>Lollies</span><strong id="bags">0</strong></span>
+        <span class="hud-pill hud-best" aria-hidden="true"><span>Kids</span><strong id="served">0</strong></span>
+        <button class="hud-pause hud-sound" id="sfxBtn" type="button" aria-label="Sound effects" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="hs-body" d="M4 9h4l5-4v14l-5-4H4z"/><path class="hs-on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="hs-off" d="M16 9l5 6M21 9l-5 6"/></svg>
+        </button>
+        <button class="hud-pause hud-sound" id="musicBtn" type="button" aria-label="Music" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="hs-body" d="M9 17V5l10-2v12"/><circle class="hs-fill" cx="7" cy="17" r="2.5"/><circle class="hs-fill" cx="17" cy="15" r="2.5"/><path class="hs-off" d="M4 4l16 16"/></svg>
+        </button>
         <button class="hud-pause" id="pauseBtn" type="button" aria-label="Pause">II</button>
       </div>
       <button class="throw-btn" id="throwBtn" type="button" hidden>Throw</button>

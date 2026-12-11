@@ -1,12 +1,23 @@
 // Santa's Fire Truck Run: Santa rides the back of the fire truck through town, throwing lollies to the
 // kids on the kerbs. Drag towards a kid and let go to throw; the dotted arc shows where it'll land.
 import { setUpPage, readBest, saveBest, REDUCED } from './games-common.js';
+import { loadSounds, play, music, soundButtons } from './game-audio.js';
 
 setUpPage();
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const ctx = canvas.getContext('2d');
 const stage = $('stage');
+
+// ---------- Sounds (public/sounds/fire, made by scripts/make-sounds.js) ----------
+const SOUNDS = {
+  siren: { volume: 0.35 }, throw: { volume: 0.4, vary: 0.06 }, empty: { volume: 0.4, gap: 0.3 },
+  catch: { volume: 0.55 }, streak: { volume: 0.5 }, scramble: { volume: 0.45, vary: 0.06 },
+  miss: { volume: 0.35, vary: 0.1 }, tooHard: { volume: 0.6 }, magpie: { volume: 0.5 }, filmer: { volume: 0.65 },
+  sputter: { volume: 0.45 }, crash: { volume: 0.7 }, finishGood: { volume: 0.6 }, finishNone: { volume: 0.55 },
+};
+loadSounds(Object.fromEntries(Object.entries(SOUNDS).map(([name, s]) => [name, { url: `/sounds/fire/${name}.mp3`, ...s }])));
+soundButtons($('sfxBtn'), $('musicBtn'));
 
 // ---------- The towns ----------
 // farFrom: how far down the street kids start turning up on the far kerb; farShare: how many end up there.
@@ -223,7 +234,11 @@ function release(target) {
   else if (Math.abs(diff) > ZONE) throwLollies(throwTo(spot), 'near'); // lands at their feet: five second rule
   else throwLollies(throwTo(spot));
 }
-const startCharge = () => { if (state === 'running' && bags > 0) charge = { from: time }; };
+const startCharge = () => {
+  if (state !== 'running') return;
+  if (bags > 0) charge = { from: time };
+  else play('empty');
+};
 
 /** Where a throw lands, allowing for the truck's speed (the lollies keep going with it). */
 function landing(v) {
@@ -236,6 +251,7 @@ function throwLollies(v, how = '') {
   if (Math.abs(v.vx) < 8 && Math.abs(v.vz) < 0.05) return;
   lastThrow = time;
   bags--;
+  play('throw');
   const s = santaAt();
   lollies.push({ x0: s.x, z0: s.z, vx: v.vx + speedNow, vz: v.vz, vh: (0.5 * G * T_FLIGHT * T_FLIGHT - THROW_H) / T_FLIGHT, t: 0, c: pickOf(COLOURS), spin: rand(0, 6), how });
   updateHud();
@@ -271,6 +287,7 @@ function land(l) {
   if (l.how === 'hard' && filmer && !filmer.down && Math.abs(p.x - filmer.x) < 20 && Math.abs(p.z - filmer.z) < 0.2) {
     score += 300;
     filmer.down = time;
+    play('filmer');
     pops.push({ x: filmer.x, z: filmer.z, h: 70, text: 'Got the filmer! +300', t: 0, good: true });
     landed.push({ x: sx, z: p.z, c: l.c, t: 0 });
     updateHud();
@@ -278,6 +295,7 @@ function land(l) {
   }
   if (l.how === 'hard' && bestKid && bestD <= 1) {
     streak = 0;
+    play('tooHard');
     score = Math.max(0, score - 50);
     bestKid.state = 'knocked'; bestKid.t = 0; say(bestKid, 'knocked', 1.8);
     if (bestKid.family) {
@@ -292,6 +310,9 @@ function land(l) {
   if (bestKid && bestD <= 1 && l.how !== 'near') {
     streak++;
     const mult = Math.min(5, 1 + Math.floor(streak / 3));
+    // Each catch in a run is a little higher, and the multiplier going up gets its own chime
+    play('catch', { rate: 1 + Math.min(streak - 1, 12) * 0.035 });
+    if (streak % 3 === 0 && streak <= 12) play('streak');
     const pts = 100 * mult * (bestKid.kind === 'sign' ? 2 : 1);
     score += pts;
     served++;
@@ -304,6 +325,7 @@ function land(l) {
     pops.push({ x: bestKid.x, z: bestKid.z, text: `+${pts}${mult > 1 ? ` ×${mult}` : ''}`, t: 0, good: true });
   } else if (bestKid && bestD <= 2.1) {
     streak = 0;
+    play('scramble');
     score += 40;
     served++;
     bestKid.state = 'scramble'; bestKid.t = 0; say(bestKid, 'scramble', 1.3);
@@ -311,6 +333,7 @@ function land(l) {
     landed.push({ x: sx, z: p.z, c: l.c, t: 0, gone: true });
   } else {
     streak = 0;
+    play('miss');
     landed.push({ x: sx, z: Math.max(-0.05, Math.min(1.05, p.z)), c: l.c, t: 0 });
     pops.push({ x: sx, z: p.z, text: l.how === 'short' ? 'Too short!' : p.z > 0.12 && p.z < 0.88 ? 'In the gutter!' : 'Missed!', t: 0, good: false });
   }
@@ -407,6 +430,7 @@ function renderLevels() {
 }
 
 function showStart() {
+  music(false);
   state = 'ready';
   $('throwBtn').hidden = true;
   const T = TOWNS[town];
@@ -432,10 +456,12 @@ function start() {
   for (const id of ['startPanel', 'overPanel', 'pausePanel']) $(id).hidden = true;
   renderLevels();
   last = null;
+  play('siren');
+  music(true);
   requestAnimationFrame(loop);
 }
-function pause() { $('throwBtn').hidden = true; state = 'paused'; aim = null; aimPointer = null; charge = null; $('pausePanel').hidden = false; $('resumeBtn').focus(); }
-function resume() { if (state !== 'paused') return; $('throwBtn').hidden = false; state = 'running'; $('pausePanel').hidden = true; last = null; requestAnimationFrame(loop); }
+function pause() { music(false); $('throwBtn').hidden = true; state = 'paused'; aim = null; aimPointer = null; charge = null; $('pausePanel').hidden = false; $('resumeBtn').focus(); }
+function resume() { if (state !== 'paused') return; music(true); $('throwBtn').hidden = false; state = 'running'; $('pausePanel').hidden = true; last = null; requestAnimationFrame(loop); }
 
 $('startBtn').addEventListener('click', start);
 $('againBtn').addEventListener('click', start);
@@ -449,6 +475,8 @@ function finish() {
   aim = null; aimPointer = null; charge = null;
   const share = total ? served / total : 0;
   const stars = share >= 0.95 ? 3 : share >= 0.8 ? 2 : share >= 0.6 ? 1 : 0;
+  music(false);
+  play(stars ? 'finishGood' : 'finishNone');
   const before = best[town] || { stars: 0, score: 0 };
   best[town] = { stars: Math.max(before.stars, stars), score: Math.max(before.score, score) };
   saveBest('fire-best', best);
@@ -512,6 +540,7 @@ function update(dt) {
       if (m.full) continue;
       if (Math.abs(p.x - m.x) < 16 && Math.abs(p.z - m.z) < 0.12 && Math.abs(p.h - m.hNow) < 18) {
         l.stolen = true; m.full = true; streak = 0;
+        play('magpie');
         const near = kids.filter((k) => k.state === 'wait' && Math.abs(k.x - p.x) < 140);
         if (near.length) say(pickOf(near), 'magpie');
         pops.push({ x: p.x, z: p.z, h: p.h, text: 'Magpie nicked it!', t: 0, good: false });
@@ -573,7 +602,8 @@ function update(dt) {
         const near = kids.filter((k) => k.sayT <= 0 && k.x > cam && k.x < cam + W).sort(() => Math.random() - 0.5).slice(0, n);
         for (const k of near) say(k, kind, 2);
       };
-      if (heli.shouted === 0 && heli.t > H_CRASH) { heli.shouted = 1; react('crash', 3); }
+      if (!heli.sputter && heli.t > H_TROUBLE) { heli.sputter = true; play('sputter'); }
+      if (heli.shouted === 0 && heli.t > H_CRASH) { heli.shouted = 1; play('crash'); react('crash', 3); }
       if (heli.shouted === 1 && heli.t > H_CRASH + 1.6) { heli.shouted = 2; react('pilot', 2); }
     }
   }

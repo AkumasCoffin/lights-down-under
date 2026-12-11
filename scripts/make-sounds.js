@@ -1,4 +1,4 @@
-// Turns the chosen pack sounds (scripts/sounds.json) into small mono MP3s in public/sounds/<game>/.
+// Turns the chosen sounds (scripts/sounds.json) into small mono MP3s in public/sounds/<game>/.
 // Needs ffmpeg. Run: node scripts/make-sounds.js "C:/path/to/unzipped/packs"
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,12 +16,15 @@ for (const [game, sounds] of Object.entries(list)) {
   if (game.startsWith('_')) continue;
   const dir = path.join(root, 'public/sounds', game);
   fs.mkdirSync(dir, { recursive: true });
-  for (const [name, from] of Object.entries(sounds)) {
-    const src = path.join(packs, from);
+  for (const [name, pick] of Object.entries(sounds)) {
+    const { from, length } = typeof pick === 'string' ? { from: pick } : pick;
+    // A long recording: keep the start, fading out over the last second and a half
+    const cut = length ? `,atrim=0:${length},afade=t=out:st=${length - 1.5}:d=1.5` : '';
     const out = path.join(dir, `${name}.mp3`);
+    const src = path.join(packs, from);
     // Trim the silence off the front and bring its loudest moment to -3 dB (the game sets how loud
     // each one plays), then mono, 64 kbps.
-    const trim = 'aformat=channel_layouts=mono,aresample=44100,silenceremove=start_periods=1:start_threshold=-50dB';
+    const trim = `aformat=channel_layouts=mono,aresample=44100,silenceremove=start_periods=1:start_threshold=-50dB${cut}`;
     const probe = spawnSync('ffmpeg', ['-v', 'info', '-i', src, '-af', `${trim},volumedetect`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
     const peak = Number((probe.match(/max_volume: (-?[\d.]+) dB/) || [])[1] ?? 0);
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-af', `${trim},volume=${(-3 - peak).toFixed(1)}dB`,
