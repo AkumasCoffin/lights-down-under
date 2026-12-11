@@ -397,33 +397,54 @@ body { overflow: hidden; }
 .noscript { position: fixed; inset: auto 16px 16px; padding: 16px; background: var(--night-2); border-radius: 16px; }
 
 /* ---------- Add form (wizard) ---------- */
+/* Progress: a string of Christmas lights, one bulb per step. Done and current bulbs are lit. */
 .steps {
   list-style: none;
-  margin: 0 0 14px;
+  position: relative;
+  margin: 0 0 22px;
   padding: 0;
   display: flex;
-  gap: 10px;
+  max-width: 460px;
 }
-.steps li {
-  width: 12px;
-  height: 16px;
-  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
-  background: color-mix(in srgb, var(--c) 25%, #2a3038);
-  position: relative;
-  transition: background 0.2s ease, box-shadow 0.2s ease;
-}
-.steps li::before {
+/* The wire, sagging a little between the ends */
+.steps::before {
   content: '';
   position: absolute;
-  left: 3px;
-  top: -4px;
-  width: 6px;
-  height: 5px;
+  left: 10%;
+  right: 10%;
+  top: -6px;
+  height: 14px;
+  border-bottom: 2px solid #3a5243;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+.steps li { flex: 1; display: grid; justify-items: center; gap: 6px; position: relative; }
+.steps li:nth-child(2), .steps li:nth-child(4) { margin-top: 5px; }
+.steps li:nth-child(3) { margin-top: 7px; }
+.step-bulb {
+  position: relative;
+  width: 14px;
+  height: 20px;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: color-mix(in srgb, var(--c) 22%, #2a3038);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+.step-bulb::before {
+  content: '';
+  position: absolute;
+  left: 3.5px;
+  top: -5px;
+  width: 7px;
+  height: 6px;
   border-radius: 1px;
   background: #3a5243;
 }
-.steps li.is-done, .steps li.is-current { background: var(--c); }
-.steps li.is-current { box-shadow: 0 0 12px var(--c); }
+.step-name { font-size: 0.8125rem; font-weight: 600; color: var(--ink-3); }
+.steps li.is-done .step-bulb, .steps li.is-current .step-bulb { background: var(--c); box-shadow: 0 0 10px var(--c); }
+.steps li.is-current .step-bulb { box-shadow: 0 0 16px 2px var(--c); animation: step-twinkle 1.2s ease-in-out infinite alternate; }
+.steps li.is-done .step-name { color: var(--ink-2); }
+.steps li.is-current .step-name { color: var(--ink); font-weight: 750; }
+@keyframes step-twinkle { from { filter: brightness(0.85); } to { filter: brightness(1.2); } }
+@media (prefers-reduced-motion: reduce) { .steps li.is-current .step-bulb { animation: none; } }
 .step-count { color: var(--ink-3); font-size: 0.875rem; margin-bottom: 2px; }
 .wizard .panel-title { margin-bottom: 16px; }
 .wizard .panel-title:focus { outline: none; }

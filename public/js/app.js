@@ -285,7 +285,7 @@ function setMode(mode) {
   clearTimeout(browseTimer);
   els.stage.classList.remove('mode-browse', 'mode-detail', 'mode-add', 'mode-top', 'mode-trail');
   els.stage.classList.add(`mode-${mode}`);
-  els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form', 'is-page', 'is-top');
+  els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form', 'is-page', 'is-top', 'is-xmas');
   if (mode === 'detail' || mode === 'top' || mode === 'trail') els.panel.classList.add('is-detail');
   if (mode !== 'trail') map.removeLayer(trailLayer);
   els.topBtn.setAttribute('aria-pressed', String(mode === 'top'));
@@ -938,7 +938,7 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
   const heading = h('h2', { class: 'panel-title top-title', tabindex: '-1' },
     suburbFilter ? `Top rated in ${suburbFilter}` : stateFilter ? `Top rated in ${stateFilter}` : 'Top rated this Christmas');
 
-  els.panel.classList.add('is-page', 'is-top');
+  els.panel.classList.add('is-page', 'is-top', 'is-xmas');
   els.panelBody.replaceChildren(h('div', { class: 'page-wrap page-wrap--wide top-page' }, ...[
     h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeLeaderboard }, icon('back'), 'Map'),
     h('header', { class: 'top-head' },
@@ -950,7 +950,7 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
       h('div', { class: 'top-filters' }, filter, suburbSelect)),
     listSlot,
     pageLink,
-    topSnowbank(),
+    snowbank(),
   ].filter(Boolean)));
   heading.focus({ preventScroll: true });
 
@@ -1012,8 +1012,8 @@ function topCard(e, { big = false } = {}) {
 }
 
 /** Snow along the bottom of the page, with penguins waddling across and two elves. */
-function topSnowbank() {
-  const strip = h('div', { class: 'top-parade' },
+function snowbank() {
+  const strip = h('div', { class: 'xmas-parade' },
     ['walk', 'walk-back', 'slide', 'walk'].map((kind, i) => {
       const el = h('span', {
         class: `parade-penguin parade-penguin--${kind}`,
@@ -1025,7 +1025,7 @@ function topSnowbank() {
     h('span', { class: 'parade-elf parade-elf--a' }, svg(art.elfGift)),
     h('span', { class: 'parade-elf parade-elf--b' }, svg(art.elfWave)));
   new ResizeObserver(([e]) => strip.style.setProperty('--w', `${e.contentRect.width}px`)).observe(strip);
-  return h('div', { class: 'top-snowbank', 'aria-hidden': 'true' }, strip);
+  return h('div', { class: 'xmas-snowbank', 'aria-hidden': 'true' }, strip);
 }
 
 function closeLeaderboard() {
@@ -1091,11 +1091,11 @@ async function shrinkForUpload(file) {
 }
 
 const STEPS = [
-  { id: 'about', title: 'About the display' },
-  { id: 'where', title: 'Where is it?' },
-  { id: 'display', title: 'What’s it like?' },
-  { id: 'when', title: 'When can people visit?' },
-  { id: 'extras', title: 'A few extras' },
+  { id: 'about', title: 'About the display', short: 'About' },
+  { id: 'where', title: 'Where is it?', short: 'Where' },
+  { id: 'display', title: 'What’s it like?', short: 'Lights' },
+  { id: 'when', title: 'When can people visit?', short: 'When' },
+  { id: 'extras', title: 'A few extras', short: 'Extras' },
 ];
 const STREET_WITH_NUMBER = /^\s*(?:(?:unit|apt|flat|shop|lot)\s*\d+[a-z]?\s*[,/]?\s*)?\d+[a-z]?(?:\s*[/-]\s*\d+[a-z]?)?\s+[a-z]/i;
 const LOT_ONLY = /^\s*lot\s*\d+[a-z]?\s+[a-z]/i;
@@ -1119,7 +1119,7 @@ function openAdd() {
   setMode('add');
   history.replaceState(null, '', '/');
   setActive(null);
-  els.panel.classList.add('is-form');
+  els.panel.classList.add('is-form', 'is-xmas');
 
   const cfg = state.config.form || { relationships: {}, displayTypes: {}, features: {}, states: [] };
   let step = 0;
@@ -1159,6 +1159,7 @@ function openAdd() {
   const radioField = field('Radio frequency (FM)', radioFreq, { hint: 'If the music plays on a radio transmitter, so visitors can tune in from the car', optional: true });
   const photoInput = h('input', { type: 'file', name: 'photo', accept: 'image/jpeg,image/png,image/webp,image/*' });
   const drop = h('label', { class: 'file-drop' },
+    h('span', { class: 'file-drop-gift' }, svg(art.present('green'))),
     h('span', null, 'Choose a photo of the lights', h('br'), h('small', null, `JPEG or PNG, up to ${state.config.maxUploadMb} MB`)),
     photoInput);
 
@@ -1231,7 +1232,8 @@ function openAdd() {
   };
 
   const progress = h('ol', { class: 'steps', 'aria-label': 'Progress' },
-    STEPS.map((s, i) => h('li', { style: `--c: var(--${['red', 'amber', 'green', 'blue', 'pink'][i]})` }, h('span', { class: 'visually-hidden' }, s.title))));
+    STEPS.map((s, i) => h('li', { style: `--c: var(--${['red', 'amber', 'green', 'blue', 'pink'][i]})` },
+      h('span', { class: 'step-bulb', 'aria-hidden': 'true' }), h('span', { class: 'step-name' }, s.short))));
   const stepLabel = h('p', { class: 'step-count' });
   const heading = h('h2', { class: 'panel-title', tabindex: '-1' });
   const notice = h('p', { class: 'notice', 'aria-live': 'polite' });
@@ -1590,10 +1592,15 @@ function showSubmitted(isOwner, res = {}) {
   dropTurnstile();
   els.panel.classList.remove('is-form');
   els.panelBody.replaceChildren(h('div', { class: 'success page-wrap' },
+    h('div', { class: 'success-art', 'aria-hidden': 'true' },
+      h('span', { class: 'success-elf' }, svg(art.elfGift)),
+      h('span', { class: 'success-gift' }, svg(art.present('red'))),
+      h('span', { class: 'success-gift success-gift--small' }, svg(art.present('blue')))),
     h('h2', null, isOwner ? 'Thanks, your lights are in the queue' : 'Thanks for sharing this display'),
     h('p', null, 'A moderator will check it. Once it’s approved, it shows up on the map for everyone.'),
     res.editUrl ? editLinkBox(res) : null,
     h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { setMode('browse'); renderBrowse(); } }, 'Back to the map'),
+    snowbank(),
   ));
 }
 

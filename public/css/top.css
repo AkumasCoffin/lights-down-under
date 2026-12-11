@@ -1,33 +1,5 @@
-/* Top rated: the same snowy North Pole night as the Santa Tracker.
+/* Top rated, on the snowy night from xmas-page.css.
    The podium is the showpiece: candy-cane frames with gold, silver and bronze baubles. */
-
-/* ---------- The night sky, with a candy-cane band along the top and falling snow ---------- */
-.panel.is-top {
-  overflow: hidden;
-  border-color: rgba(255, 207, 90, 0.22);
-  background:
-    repeating-linear-gradient(45deg, var(--cane) 0 14px, var(--snow) 14px 28px) top / 100% 8px no-repeat,
-    radial-gradient(1px 1px at 12% 18%, #fff8 50%, transparent 51%),
-    radial-gradient(1px 1px at 68% 9%, #fff7 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 84% 30%, #fff9 50%, transparent 51%),
-    radial-gradient(1px 1px at 33% 42%, #fff6 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 52% 22%, #fffa 50%, transparent 51%),
-    radial-gradient(ellipse at 50% -10%, #1d3c63 0%, #0b1a2a 55%, #081320 100%);
-}
-.panel.is-top::before {
-  content: ''; position: absolute; left: 0; right: 0; top: -240px; height: calc(100% + 240px);
-  pointer-events: none;
-  background:
-    radial-gradient(2px 2px at 20px 30px, rgba(255, 255, 255, 0.55) 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 90px 140px, rgba(255, 255, 255, 0.45) 50%, transparent 51%),
-    radial-gradient(2.5px 2.5px at 170px 70px, rgba(255, 255, 255, 0.4) 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 210px 200px, rgba(255, 255, 255, 0.5) 50%, transparent 51%),
-    radial-gradient(2px 2px at 130px 220px, rgba(255, 255, 255, 0.35) 50%, transparent 51%);
-  background-size: 240px 240px;
-  animation: top-snow 14s linear infinite;
-}
-.panel.is-top .panel-body { position: relative; z-index: 1; padding-top: 30px; }
-@keyframes top-snow { to { transform: translateY(240px); } }
 
 /* ---------- Heading ---------- */
 .top-page .top-head { flex-direction: column; align-items: center; text-align: center; gap: 10px; margin-bottom: 52px; }
@@ -147,38 +119,11 @@
 
 .top-page .area-link { text-align: center; margin-top: 32px; }
 
-/* ---------- Snowbank along the bottom ---------- */
-.top-snowbank {
-  position: relative; height: 104px; margin-top: 56px; overflow: hidden;
-  background:
-    radial-gradient(60px 26px at 8% 100%, var(--snow) 98%, transparent),
-    radial-gradient(90px 30px at 30% 100%, var(--snow) 98%, transparent),
-    radial-gradient(70px 24px at 55% 100%, var(--snow) 98%, transparent),
-    radial-gradient(110px 32px at 80% 100%, var(--snow) 98%, transparent),
-    linear-gradient(transparent 72%, var(--snow) 72%);
-  border-radius: 0 0 24px 24px;
-}
-.top-parade { position: absolute; inset: 0; }
-.top-parade .parade-penguin { position: absolute; bottom: 14px; left: 0; will-change: transform; width: calc(34px * var(--s, 1)); height: calc(46px * var(--s, 1)); animation: walk-across 32s linear infinite; }
-.top-parade .parade-penguin--walk-back { animation-name: walk-back; }
-.top-parade .parade-penguin--walk-back .waddle svg { transform: scaleX(-1); }
-.top-parade .parade-penguin--slide { bottom: 8px; }
-.top-parade .parade-penguin--slide .waddle { animation: none; transform: rotate(-78deg); }
-.top-parade .waddle { display: block; width: 100%; height: 100%; transform-origin: bottom center; animation: waddle 0.55s ease-in-out infinite alternate; }
-.top-parade svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.top-parade .parade-elf { position: absolute; bottom: 12px; width: 44px; height: 78px; }
-.top-parade .parade-elf--a { left: 4%; animation: elf-hop 2.2s ease-in-out infinite; }
-.top-parade .parade-elf--b { right: 5%; animation: elf-hop 2.2s ease-in-out -1.1s infinite; }
-
 @media (max-width: 859.98px) {
   /* A whole page, not a half sheet over the map. The map's credit would float over it, so it goes while the page is up. */
-  .panel.is-top.is-detail { --sheet-h: calc(100dvh - var(--topbar-h)); }
   .mode-top .leaflet-bottom { display: none; }
-  /* The string of bulbs hangs over the top of the page here: start below it. */
-  .panel.is-top .panel-body { padding-top: 54px; }
   .top-page .top-head { margin-bottom: 40px; }
   .top-empty { padding: 24px; text-align: center; }
-  .top-snowbank { margin-top: 40px; }
 }
 
 /* Phones: first place across the top, second and third side by side under it. */
@@ -201,5 +146,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel.is-top::before, .top-empty-gift, .top-parade * { animation: none !important; }
+  .top-empty-gift { animation: none; }
 }
