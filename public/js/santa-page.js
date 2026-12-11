@@ -5,7 +5,7 @@
 import { h, api } from './dom.js';
 import { mountFestoon } from './lights.js';
 import { buildJourney, santaAt, christmasMidnight } from './santa-route.js';
-import { drawWorld, project, nightPath, routePath, isNight, HEIGHT, WIDTH } from './santa-map.js';
+import { drawWorld, project, nightPath, xmasBand, routePath, isNight, HEIGHT, WIDTH } from './santa-map.js';
 import * as art from './santa-art.js';
 import { simulate, bestRoute, score, rating, pickCities, testFlights, fly, cities as citiesById, ON_TIME, EARLY } from './santa-flight.js';
 
@@ -304,6 +304,7 @@ function showJourney() {
   takeover = false;
   $('stamp').hidden = true;
   $('simClock').hidden = true;
+  $('xmasBand').setAttribute('hidden', '');
   $('routeNext').setAttribute('d', '');
   drawStops();
   current = santaAt(journey, clock());
@@ -401,15 +402,21 @@ function flightView(els, onArrive) {
   // Each city's Christmas Eve night: it glows while Santa can visit (10pm to 12:30am there),
   // and shows as missed once that's gone by without him.
   const dues = citiesById([...els.keys()]).map((c) => [els.get(c.id), christmasMidnight(c.tz, journey.year)]);
-  const clock = $('simClock');
-  clock.hidden = false;
+  const clock = $('simClockTime');
+  $('simClock').hidden = false;
   return {
     sleigh: (lat, lng, east) => placeSleigh(lat, lng, east, true),
     night(ms) {
-      if (Math.abs(ms - lastNightAt) < 4 * 60_000) return;
+      clock.textContent = `Your time: ${timeText(ms)}`;
+      const band = xmasBand(ms, journey.year);
+      $('xmasBand').toggleAttribute('hidden', !band);
+      if (band) {
+        $('xmasBand').querySelector('path').setAttribute('d', band.d);
+        $('xmasBand').querySelector('text').setAttribute('x', band.x.toFixed(2));
+      }
+      if (Math.abs(ms - lastNightAt) < 60_000) return; // the shading itself needn't redraw for under a minute
       lastNightAt = ms;
       $('night').setAttribute('d', nightPath(ms));
-      clock.textContent = `Your time: ${timeText(ms)}`;
       for (const [el, due] of dues) {
         if (el.classList.contains('is-ontime') || el.classList.contains('is-late')) continue; // Santa's been
         el.classList.toggle('is-xmas-now', ms >= due - EARLY && ms <= due + ON_TIME);
@@ -424,6 +431,24 @@ function flightView(els, onArrive) {
     },
   };
 }
+
+/** The map as it is at take-off: the night, and where Christmas Eve night is. */
+function showTakeoffSky() {
+  $('night').setAttribute('d', nightPath(journey.takeoff));
+  const band = xmasBand(journey.takeoff, journey.year);
+  $('xmasBand').toggleAttribute('hidden', !band);
+  if (band) {
+    $('xmasBand').querySelector('path').setAttribute('d', band.d);
+    $('xmasBand').querySelector('text').setAttribute('x', band.x.toFixed(2));
+  }
+}
+
+// How fast the flight clock runs, from the 1x / 2x / 4x buttons by the clock.
+let simSpeed = 1;
+document.querySelectorAll('#simSpeed button').forEach((b) => b.addEventListener('click', () => {
+  simSpeed = Number(b.dataset.speed);
+  document.querySelectorAll('#simSpeed button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+}));
 
 function stamp(text, good) {
   const el = $('stamp');
@@ -477,7 +502,7 @@ async function testFlight(t, n, total, token) {
     if (leg.onTime) onTime++; else late++;
     show();
     logLeg(leg, i);
-  }), token, { legMs: REDUCED ? 300 : 850, holdMs: REDUCED ? 150 : 320 });
+  }), token, { msPerHour: REDUCED ? 300 : 1200, speed: () => simSpeed });
   if (!done) return false;
   const bad = t.route.length - sim.onTime;
   sayElf(bad === 1
@@ -561,8 +586,7 @@ function resetPicks() {
   plan.els = drawCities(plan.cities, pickCity);
   $('simClock').hidden = true;
   if (plan.open) sayElf('Your turn! Tap the cities in the order Santa should visit them, whose clock is furthest along first.');
-  const first = Math.min(...plan.cities.map((c) => christmasMidnight(c.tz, journey.year)));
-  $('night').setAttribute('d', nightPath(first - 3600_000));
+  showTakeoffSky();
   placeSleigh(0, 0, false, false);
   clearLog();
   renderPlan();
@@ -605,8 +629,19 @@ async function flyPlan() {
   const sim = simulate(plan.picks, journey.year, journey.takeoff);
   const best = simulate(bestRoute(plan.cities, journey.year), journey.year, journey.takeoff);
   sayElf('Off he goes! Fingers crossed…');
-  const done = await fly(sim, flightView(plan.els, (leg, i) => { logLeg(leg, i); renderPlan(sim); }), token,
-    { legMs: REDUCED ? 300 : 900, holdMs: REDUCED ? 150 : 350 });
+  let waited = false;
+  const view = flightView(plan.els, (leg, i) => {
+    logLeg(leg, i);
+    renderPlan(sim);
+    if (waited) sayElf(`It’s Christmas Eve night in ${leg.city.name}! Presents delivered, off he goes again.`);
+    waited = false;
+  });
+  // A long wait is the thing players miss, so say what he's waiting for.
+  view.wait = (leg) => {
+    const hrs = Math.round((leg.deliver - leg.arrive) / 3600_000);
+    if (hrs >= 2) { waited = true; sayElf(`Santa’s in ${leg.city.name}, waiting ${hrs} hours for it to be Christmas Eve night there…`); }
+  };
+  const done = await fly(sim, view, token, { msPerHour: REDUCED ? 300 : 1200, speed: () => simSpeed });
   if (!done) return;
   placeSleigh(0, 0, false, false);
   const points = score(sim, best);
@@ -677,7 +712,7 @@ function renderPlan(liveSim) {
       const text = `I planned Santa’s route and scored ${points}/100 (${rating(points)}) on the Lights Down Under Santa Tracker! ${location.origin}/santa`;
       try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied!'; } catch { copy.textContent = 'Couldn’t copy'; }
     });
-    panel.replaceChildren(head,
+    panel.replaceChildren(...[head,
       h('div', { class: 'plan-score' }, h('strong', null, String(points)), h('span', null, 'out of 100')),
       h('p', { class: 'plan-rating' }, rating(points)),
       h('ul', { class: 'plan-facts' },
@@ -698,7 +733,7 @@ function renderPlan(liveSim) {
         btn(plan.showBest ? 'Hide the elves’ route' : 'Show the elves’ route', toggleBest, { 'aria-pressed': String(plan.showBest) }),
         btn('Try these cities again', resetPicks),
         btn('New cities', newCities, { class: 'btn-primary' }),
-        copy));
+        copy)].filter(Boolean));
     return;
   }
 
@@ -729,7 +764,7 @@ function renderPlan(liveSim) {
       btn('Start again', resetPicks, { disabled: plan.state === 'picking' && plan.picks.length ? null : '' }),
       fly),
     h('details', { class: 'plan-hint' }, h('summary', null, 'Need a hint?'),
-      h('p', null, 'Christmas starts first in places just west of the date line, like New Zealand, Japan and eastern Australia, then sweeps west through Asia, Europe and the Americas. Hawaii and Alaska get it last, even though they look close to Japan on the map. Under each city is its clock at take-off: a city on 9pm, 24 Dec is almost ready for him, one on 3am, 24 Dec still has most of a day to go. If Santa gets somewhere before 10pm he can wait, but he can’t go back in time.')),
+      h('p', null, 'Christmas starts first in places just west of the date line, like New Zealand, Japan and eastern Australia, then sweeps west through Asia, Europe and the Americas. Hawaii and Alaska get it last, even though they look close to Japan on the map. Under each city is its clock at take-off: a city on 9pm, 24 Dec is almost ready for him, one on 3am, 24 Dec still has most of a day to go. If Santa gets somewhere before 10pm he can wait, but he can’t go back in time. The map wraps round like the globe: when the gold Christmas Eve band runs off the left edge, it comes back in on the right.')),
     bestScore ? h('p', { class: 'plan-best' }, `Your best on this level: ${bestScore}`) : null].filter(Boolean));
 }
 

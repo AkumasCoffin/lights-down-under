@@ -285,7 +285,6 @@
 }
 
 .santa-links { display: flex; flex-wrap: wrap; gap: 10px; }
-.game-link { background: var(--elf, #2fa84f); color: #fff; }
 
 /* ---------- Test flights and the route planner ---------- */
 .city-hit { fill: transparent; }
@@ -391,3 +390,16 @@
 @keyframes xmas-now { from { stroke-opacity: 0.4; } to { stroke-opacity: 1; } }
 @media (max-width: 760px) { .sim-clock { top: 16px; left: 16px; font-size: 0.8125rem; } }
 @media (prefers-reduced-motion: reduce) { .city.is-xmas-now .city-hit { animation: none; } }
+
+/* Where it's Christmas Eve night (10pm to 12:30am) during a planned or test flight: where Santa has to be */
+.xmas-band path { fill: rgba(255, 207, 90, 0.16); stroke: rgba(255, 207, 90, 0.7); stroke-width: 0.35; pointer-events: none; }
+.xmas-band text { font-family: var(--font); font-size: 3.2px; font-weight: 800; fill: var(--gold); text-anchor: middle; paint-order: stroke; stroke: #0b1a2a; stroke-width: 0.8px; pointer-events: none; }
+.xmas-band[hidden] { display: none; }
+.sim-clock { display: flex; align-items: center; gap: 10px; }
+.sim-speed { display: inline-flex; gap: 2px; }
+.sim-speed button {
+  min-width: 30px; min-height: 26px; padding: 0 6px; border: 1px solid rgba(255, 207, 90, 0.45); border-radius: 999px;
+  background: transparent; color: var(--gold); font: inherit; font-size: 0.8125rem; cursor: pointer;
+}
+.sim-speed button[aria-pressed="true"] { background: var(--gold); color: #2a1d12; }
+.sim-speed button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

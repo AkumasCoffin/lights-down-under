@@ -69,6 +69,25 @@ export function nightPath(ms) {
   return `M${pts.map(([lat, lng]) => `${fmt(lng - LNG0)},${fmt(Y0 - miller(lat))}`).join('L')}Z`;
 }
 
+/**
+ * The strip of the world where it's Christmas Eve night, 10pm to 12:30am, at a moment: where Santa
+ * has to be. Worked out from longitude (sun time), so it's close to the real timezones, not exact.
+ * Returns { d, x } (the path and the middle of the widest piece), or null when it's nowhere.
+ */
+export function xmasBand(ms, year, fromHour = 22, toHour = 24.5) {
+  const u = (ms - Date.UTC(year, 11, 24)) / 3600_000; // hours into 24 December, UTC
+  const lo = Math.max(-180, 15 * (fromHour - u));
+  const hi = Math.min(180, 15 * (toHour - u));
+  if (hi <= lo) return null;
+  // Split where the strip runs off the map's right edge and comes back on the left.
+  const x0 = wrap(lo - LNG0);
+  const x1 = x0 + (hi - lo);
+  const pieces = x1 <= 360 ? [[x0, x1]] : [[x0, 360], [0, x1 - 360]];
+  const H = fmt(HEIGHT);
+  const widest = pieces.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a));
+  return { d: pieces.map(([a, b]) => `M${fmt(a)},0H${fmt(b)}V${H}H${fmt(a)}Z`).join(''), x: (widest[0] + widest[1]) / 2 };
+}
+
 /** Is it dark at this spot? Same maths as the night shading. */
 export function isNight(ms, lat, lng) {
   const poly = nightPolygon(ms, lng, lng, 1);
@@ -140,6 +159,7 @@ export async function drawWorld(svg) {
         return `<text x="${fmt(x)}" y="${fmt(y)}" font-size="${size}">${t}</text>`;
       }).join('')}</g>
       <path class="night" id="night"/>
+      <g class="xmas-band" id="xmasBand" hidden><path/><text y="5.5">Christmas Eve night</text></g>
       <g id="ghosts"></g>
       <path class="route route--done" id="routeDone"/>
       <path class="route route--next" id="routeNext"/>

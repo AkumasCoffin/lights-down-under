@@ -8,7 +8,7 @@ import { christmasMidnight } from './santa-route.js';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
-export const KMH = 15_000; // reindeer speed
+export const KMH = 7_500; // reindeer speed: quick, but slow enough to watch at one steady pace
 /** The visiting window around a city's midnight: from 10pm on Christmas Eve to 12:30am. */
 export const EARLY = 2 * HOUR;
 export const ON_TIME = 30 * MIN;
@@ -58,13 +58,13 @@ export function distanceKm(a, b) {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/**
- * Fly a route (cities in visiting order) and see how it goes. `takeoff` is when he leaves the Pole:
- * the planner passes the real night's take-off; by default it's an hour before the first city's Christmas.
- */
-export function simulate(route, year, takeoff) {
+/** The real night's take-off, as on the tracker: 45 minutes before Kiritimati, the first place, reaches midnight. */
+export const takeoffTime = (year) => christmasMidnight('Pacific/Kiritimati', year) - 45 * MIN;
+
+/** Fly a route (cities in visiting order) and see how it goes. Every flight leaves the Pole at the real take-off. */
+export function simulate(route, year, takeoff = takeoffTime(year)) {
   const due = route.map((c) => christmasMidnight(c.tz, year));
-  const start = takeoff ?? Math.min(...due) - HOUR;
+  const start = takeoff;
   let t = start;
   let at = { lat: 90, lng: route[0]?.lng ?? 0 };
   let km = 0;
@@ -150,8 +150,8 @@ export function testFlights(year) {
     {
       name: 'Australia first',
       intro: 'Test flight 3: Australia first, obviously. The Aussie elves insisted.',
-      // All of Australia, Perth included: waiting for Perth's night is what makes him miss Auckland.
-      route: [...cities(['sydney', 'perth']), ...best.filter((c) => c.country !== 'Australia')],
+      // Sydney then Brisbane: waiting for Brisbane's night (an hour after Sydney's) is what makes him miss Auckland.
+      route: [...cities(['sydney', 'brisbane']), ...best.filter((c) => c.country !== 'Australia')],
     },
   ];
 }
@@ -160,41 +160,47 @@ export function testFlights(year) {
 const wrapDelta = (a, b) => ((((b - a) % 360) + 540) % 360) - 180;
 
 /**
- * Animates a simulated flight. `view` draws: sleigh(lat, lng, east), night(ms), arrive(leg, i), trail(points).
+ * Animates a simulated flight on one steady clock: every hour of the night takes `msPerHour`, flying
+ * or waiting, in every flight. `speed()` (if given) multiplies that, read each frame, so the viewer can
+ * speed the whole clock up without it jumping. `view` draws: sleigh(lat, lng, east), night(ms), arrive(leg, i),
+ * trail(points), and optionally wait(leg, i) when he settles in to wait for a city's night.
  * Resolves true when done, false if `token.live` went false part way.
  */
-export function fly(sim, view, token, { legMs = 1000, holdMs = 450 } = {}) {
+export function fly(sim, view, token, { msPerHour = 1200, speed = () => 1 } = {}) {
+  const tEnd = sim.end;
   return new Promise((resolve) => {
-    let i = 0;
-    let phase = 'fly';
-    let began = performance.now();
+    let last = null;
+    let t = sim.start;
+    let i = 0; // the leg in progress
+    let waiting = false;
     const trail = [];
     function step(now) {
       if (!token.live) { resolve(false); return; }
+      // Advance by the time since the last frame (capped, so a background tab doesn't leap ahead).
+      if (last !== null) t = Math.min(tEnd, t + (Math.min(100, now - last) / msPerHour) * speed() * HOUR);
+      last = now;
+      view.night(t);
+      // Settle every leg the clock has passed.
+      while (i < sim.legs.length && t >= sim.legs[i].deliver) {
+        const leg = sim.legs[i];
+        if (trail.at(-1) !== leg.city) { trail.push(leg.city); view.trail(trail); }
+        view.sleigh(leg.city.lat, leg.city.lng, wrapDelta(leg.from.lng, leg.city.lng) > 0);
+        view.arrive(leg, i);
+        i++;
+        waiting = false;
+      }
       const leg = sim.legs[i];
       if (!leg) { resolve(true); return; }
-      if (phase === 'fly') {
-        const f = Math.min(1, (now - began) / legMs);
-        const e = f < 0.5 ? 2 * f * f : 1 - ((-2 * f + 2) ** 2) / 2; // ease in and out
-        const lat = leg.from.lat + (leg.city.lat - leg.from.lat) * e;
-        const lng = leg.from.lng + wrapDelta(leg.from.lng, leg.city.lng) * e;
-        view.sleigh(lat, lng, wrapDelta(leg.from.lng, leg.city.lng) > 0);
-        view.night(leg.depart + (leg.arrive - leg.depart) * f);
-        if (f >= 1) {
-          trail.push(leg.city);
-          view.trail(trail);
-          view.arrive(leg, i);
-          phase = 'hold';
-          began = now;
-        }
-      } else {
-        const f = Math.min(1, (now - began) / holdMs);
-        view.night(leg.arrive + (leg.deliver - leg.arrive) * f);
-        if (f >= 1) {
-          i++;
-          phase = 'fly';
-          began = now;
-        }
+      if (t < leg.arrive) {
+        const f = Math.max(0, (t - leg.depart) / (leg.arrive - leg.depart || 1));
+        view.sleigh(leg.from.lat + (leg.city.lat - leg.from.lat) * f, leg.from.lng + wrapDelta(leg.from.lng, leg.city.lng) * f, wrapDelta(leg.from.lng, leg.city.lng) > 0);
+      } else if (!waiting) {
+        // Landed early: he waits here for the city's night.
+        waiting = true;
+        trail.push(leg.city);
+        view.trail(trail);
+        view.sleigh(leg.city.lat, leg.city.lng, wrapDelta(leg.from.lng, leg.city.lng) > 0);
+        view.wait?.(leg, i);
       }
       requestAnimationFrame(step);
     }
