@@ -542,8 +542,13 @@ body { overflow: hidden; }
 @media (max-width: 859.98px) {
   .top-btn { padding: 0 10px; }
 }
-@media (max-width: 419.98px) {
+/* Phones: the name, Top rated and Near me share the first header row, so the labels go before it overflows. */
+@media (max-width: 479.98px) {
   .top-btn .near-me-label { display: none; }
+}
+@media (max-width: 379.98px) {
+  #nearMeBtn { padding: 0 12px; }
+  #nearMeBtn .near-me-label { display: none; }
 }
 .panel-title[tabindex="-1"]:focus { outline: none; }
 
@@ -561,9 +566,19 @@ body { overflow: hidden; }
 .suburb-top svg { width: 18px; height: 18px; }
 @media (min-width: 560px) and (max-width: 859.98px) { .topbar .maker { font-size: 1.4rem; } }
 /* Mid-width screens: the header runs out of room, so Santa and Discord show just their icons. */
+/* Wide screens: the name and the buttons keep their size; the search box gives up the room. */
+@media (min-width: 860px) {
+  .topbar .brand, .topbar > .btn { flex-shrink: 0; }
+  .topbar .near-me-label { white-space: nowrap; }
+  .topbar .search { min-width: 180px; }
+}
 @media (min-width: 860px) and (max-width: 1319.98px) {
   .topbar .discord-btn, .topbar .santa-btn { padding: 0 12px; }
   .topbar .discord-btn .near-me-label, .topbar .santa-btn .near-me-label { display: none; }
+}
+@media (min-width: 860px) and (max-width: 1079.98px) {
+  #nearMeBtn { padding: 0 12px; }
+  #nearMeBtn .near-me-label { display: none; }
 }
 /* Phones: Discord sits beside the search box on the second header row. */
 @media (max-width: 859.98px) {

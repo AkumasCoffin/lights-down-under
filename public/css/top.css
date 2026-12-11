@@ -53,7 +53,7 @@
 .top-card--big:hover .top-frame, .top-card--big:focus-visible .top-frame { box-shadow: 0 0 0 3px var(--gold), 0 0 30px rgba(255, 207, 90, 0.45); }
 .top-card--big .top-card-text { text-align: center; justify-items: center; }
 .top-card--big .top-card-score { justify-content: center; }
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   /* Second, first, third, with first standing tallest in the middle. */
   .top-page .top-podium { grid-template-columns: 1fr 1.18fr 1fr; align-items: end; gap: 26px; }
   .top-page .top-podium > li { grid-row: 1; }
@@ -171,10 +171,33 @@
 .top-parade .parade-elf--b { right: 5%; animation: elf-hop 2.2s ease-in-out -1.1s infinite; }
 
 @media (max-width: 859.98px) {
-  .panel.is-top .panel-body { padding-top: 24px; }
+  /* A whole page, not a half sheet over the map. The map's credit would float over it, so it goes while the page is up. */
+  .panel.is-top.is-detail { --sheet-h: calc(100dvh - var(--topbar-h)); }
+  .mode-top .leaflet-bottom { display: none; }
+  /* The string of bulbs hangs over the top of the page here: start below it. */
+  .panel.is-top .panel-body { padding-top: 54px; }
   .top-page .top-head { margin-bottom: 40px; }
   .top-empty { padding: 24px; text-align: center; }
-  .top-snowbank { margin-inline: -20px; border-radius: 0; }
+  .top-snowbank { margin-top: 40px; }
+}
+
+/* Phones: first place across the top, second and third side by side under it. */
+@media (max-width: 699.98px) {
+  .top-page .top-podium { grid-template-columns: 1fr 1fr; gap: 26px 14px; }
+  .top-page .top-podium > li:first-child { grid-column: 1 / -1; }
+  .top-page .top-podium > li:not(:first-child) .top-frame { aspect-ratio: 1; }
+  .top-page .top-podium > li:not(:first-child) .top-rank { top: 24px; width: 44px; height: 44px; margin-left: -22px; font-size: 1.2rem; }
+  .top-page .top-podium > li:not(:first-child) .top-card-text strong { font-size: 1rem; }
+  .top-page .top-podium > li:not(:first-child) .top-card-text .place { font-size: 0.875rem; }
+  .top-page .top-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 14px; }
+}
+
+@media (max-width: 520px) {
+  .top-title-row { gap: 8px; }
+  .top-page .top-title { font-size: clamp(1.6rem, 8vw, 2rem); }
+  .top-cane { width: 13px; }
+  .top-page .top-head { margin-bottom: 32px; }
+  .top-page .top-head .top-filters { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
