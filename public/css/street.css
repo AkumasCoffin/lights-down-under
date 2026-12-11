@@ -1,0 +1,216 @@
+/* Light Up the Street */
+.street-main { flex: 1; width: min(100% - 32px, 1280px); margin: 0 auto; padding: 48px 0 40px; position: relative; z-index: 1; }
+.street-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 24px; margin-bottom: 18px; }
+.street-head h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 800; font-stretch: 75%; line-height: 1; color: var(--snow); text-shadow: 0 0 22px rgba(255, 207, 90, 0.35); }
+
+.street-levels { display: flex; flex-wrap: wrap; gap: 6px; }
+.level-btn {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 56px; padding: 6px 8px;
+  border-radius: 12px; border: 1px solid rgba(255, 244, 221, 0.18); background: rgba(255, 255, 255, 0.06); color: var(--ink);
+  font: inherit; cursor: pointer;
+}
+.level-btn.is-current { background: var(--gold); border-color: var(--gold); color: #2a1d12; }
+.level-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.level-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.level-num { font-weight: 800; font-size: 1.05rem; line-height: 1; }
+.level-stars { font-size: 0.75rem; letter-spacing: 1px; color: var(--gold); }
+.level-btn.is-current .level-stars { color: #8a5a00; }
+
+.street-hud {
+  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px 22px;
+  padding: 14px 18px; margin-bottom: 14px; border-radius: 16px; background: #fff8ea; color: #2a1d12;
+}
+.hud-name h2 { margin: 0; font-size: 1.35rem; font-weight: 800; font-stretch: 85%; }
+.hud-name p { margin: 2px 0 0; color: #5a4936; font-size: 0.9375rem; }
+.hud-budget { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.hud-budget span { font-size: 0.8125rem; color: #5a4936; }
+.hud-budget strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.hud-go { white-space: nowrap; }
+
+/* ---------- The street ---------- */
+.street-scene {
+  position: relative; overflow-x: auto; overflow-y: hidden; border-radius: 18px;
+  background: linear-gradient(#3b5b86 0%, #6f86a8 55%, #f0b48a 100%);
+  border: 6px solid transparent;
+  background-image: linear-gradient(#3b5b86 0%, #6f86a8 55%, #f0b48a 100%), repeating-linear-gradient(-45deg, var(--cane) 0 10px, #fff 10px 20px);
+  background-origin: border-box; background-clip: padding-box, border-box;
+  transition: filter 0.6s ease;
+  scrollbar-color: rgba(255, 255, 255, 0.4) transparent;
+}
+.street-scene.is-night {
+  background-image: linear-gradient(#050d1a 0%, #0b1a2a 60%, #142a44 100%), repeating-linear-gradient(-45deg, var(--cane) 0 10px, #fff 10px 20px);
+}
+.street-inner { position: relative; width: max-content; min-width: 100%; }
+.street-row { display: flex; justify-content: center; gap: 10px; padding: 18px 16px 0; }
+.house { position: relative; flex: 0 0 clamp(230px, 24vw, 320px); display: flex; flex-direction: column; gap: 8px; }
+.house-tag {
+  position: relative; min-height: 96px; padding: 8px 10px 8px 14px; border-radius: 4px 10px 10px 4px;
+  background: #fff3d6; color: #2a1d12; font-size: 0.875rem; line-height: 1.3; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+.house-tag::before { content: ""; position: absolute; left: 4px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #c9a56a; }
+.house-tag strong { display: block; font-size: 0.9375rem; }
+.house-tag span { color: #5a4936; font-style: italic; }
+
+.house-art { position: relative; }
+.house-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lawn { fill: #4f7a3e; transition: fill 0.6s; }
+.wall, .roof { transition: filter 0.6s; }
+.window { fill: #a9c4dd; transition: fill 0.6s; }
+.window-bar { stroke: #fff; stroke-width: 1.2; fill: none; }
+.door { fill: #6b3a22; }
+.knob { fill: var(--gold); }
+.fence path, .fence rect { fill: #f4efe4; transition: filter 0.6s; }
+
+/* Slots: dashed while empty, a "+" to tap */
+.slot { cursor: pointer; outline: none; }
+.slot-hit > * { fill: rgba(255, 255, 255, 0.04); stroke: rgba(255, 255, 255, 0.9); stroke-width: 1.3; stroke-dasharray: 4 3; transition: fill 0.15s; }
+.slot:hover .slot-hit > *, .slot:focus-visible .slot-hit > * { fill: rgba(255, 207, 90, 0.25); stroke: var(--gold); }
+.slot:focus-visible .slot-hit > * { stroke-width: 2.4; stroke-dasharray: none; }
+.slot.is-filled .slot-hit > * { fill: transparent; stroke: transparent; }
+.slot.is-filled:hover .slot-hit > *, .slot.is-filled:focus-visible .slot-hit > * { fill: rgba(255, 207, 90, 0.14); stroke: var(--gold); }
+.slot-plus circle { fill: var(--cane); stroke: #fff; stroke-width: 1.2; }
+.slot-plus path { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
+.slot.is-filled .slot-plus { display: none; }
+.is-night .slot-hit > *, .is-night .slot-plus { display: none; }
+.is-night .slot { cursor: default; }
+
+/* Decorations: dim by day, glowing at night */
+.wire { fill: none; stroke: #2a2a2a; stroke-width: 0.8; }
+.bulb { fill: var(--c); opacity: 0.55; }
+.bulb-shape { fill: var(--c); opacity: 0.7; }
+.icicle { stroke: #dfe9f5; stroke-width: 0.9; opacity: 0.7; }
+.glow-line { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; opacity: 0.7; }
+.inflate-red { fill: #d9333d; } .inflate-belt { fill: #2a1d12; } .inflate-face { fill: #f6d2b5; }
+.inflate-beard, .inflate-white { fill: #fff; }
+.cane-w { fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; }
+.cane-r { fill: none; stroke: #e23c45; stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 2.4 2.4; }
+.tree-trunk { fill: #6b3a22; } .tree-body { fill: #1f6a3a; }
+.inflate-pink { fill: #ff8fc8; } .neck { fill: none; stroke: #ff8fc8; stroke-width: 4; stroke-linecap: round; }
+.legs { stroke: #e86aa8; stroke-width: 1.6; } .beak { fill: #2a1d12; }
+.sack { fill: #8a5a3b; } .candle { fill: #fffaf0; }
+.wreath { fill: none; stroke: #1f7a3a; stroke-width: 2.6; } .bow { stroke: #e23c45; stroke-width: 1.6; stroke-linecap: round; }
+
+/* The houses' details: weatherboards, brick mortar, tin ridges, a Queenslander's stilts and lattice */
+.house-extra { transition: filter 0.6s; }
+.boards path { stroke: rgba(0, 0, 0, 0.08); stroke-width: 0.8; }
+.mortar path { stroke: rgba(255, 255, 255, 0.2); stroke-width: 0.7; }
+.iron path { stroke: rgba(0, 0, 0, 0.16); stroke-width: 0.8; }
+.lattice-bg { fill: #2b2a26; }
+.lattice { stroke: #e4dccb; stroke-width: 0.9; }
+.stilt { fill: #d8cfbd; }
+.stairs { fill: #c9b79a; }
+.band { fill: rgba(0, 0, 0, 0.1); }
+
+.is-night .wall, .is-night .roof, .is-night .fence path, .is-night .fence rect, .is-night .door, .is-night .house-extra { filter: brightness(0.38) saturate(0.7); }
+.is-night .lawn { fill: #17301f; }
+.is-night .window { fill: #ffd27a; }
+.is-night .bulb, .is-night .bulb-shape { opacity: 1; filter: drop-shadow(0 0 2.5px var(--c)) drop-shadow(0 0 5px var(--c)); animation: bulb-twinkle 1.4s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+.is-night .icicle { opacity: 1; stroke: #f4f8ff; filter: drop-shadow(0 0 2px #cfe6ff); }
+.is-night .glow-line { opacity: 1; filter: drop-shadow(0 0 3px var(--c)); }
+.is-night .inflate-red, .is-night .inflate-face, .is-night .inflate-beard, .is-night .inflate-white { filter: drop-shadow(0 0 6px rgba(255, 120, 120, 0.7)); }
+.is-night .inflate-pink, .is-night .neck { filter: drop-shadow(0 0 6px rgba(255, 143, 200, 0.8)); }
+.is-night .wreath { filter: brightness(1.2); }
+.is-night .bulb--chase { animation: bulb-chase 1.2s linear infinite; animation-delay: var(--d, 0s); }
+@keyframes bulb-chase { 0%, 70%, 100% { opacity: 0.35; } 10%, 30% { opacity: 1; } }
+.is-night .tree-body { filter: brightness(0.7); }
+@keyframes bulb-twinkle { from { opacity: 0.6; } to { opacity: 1; } }
+
+/* A blown fuse: everything at that house goes dark */
+.is-night .house.is-blown .slot-decor { opacity: 0.2; filter: grayscale(1); }
+.is-night .house.is-blown .slot-decor * { animation: none; filter: none; }
+.is-night .house.is-blown .window { fill: #2a3646; }
+
+.house-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 2px 12px; color: var(--snow); font-size: 0.8125rem; }
+.fuse { display: inline-flex; align-items: center; gap: 6px; }
+.fuse-label { opacity: 0.85; }
+.fuse-bar { position: relative; width: 70px; height: 8px; border-radius: 99px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.fuse-fill { position: absolute; inset: 0 auto 0 0; background: #3fd46a; border-radius: 99px; transition: width 0.2s; }
+.fuse.is-near .fuse-fill { background: var(--gold); }
+.fuse.is-over .fuse-fill { background: #ff4d57; }
+.fuse.is-over .fuse-num { color: #ffb0b4; font-weight: 800; }
+.fuse-num { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.house-cost { opacity: 0.85; white-space: nowrap; }
+@media (max-width: 900px) { .fuse-bar { width: 46px; } .fuse-label { display: none; } }
+
+/* The judges' scorecard above each house */
+.house-card {
+  position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); width: 100%; min-height: 96px; justify-content: center;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 10px; border-radius: 12px;
+  background: #fff; color: #2a1d12; text-align: center; font-size: 0.8125rem; line-height: 1.25;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); animation: card-pop 0.35s ease-out;
+}
+.house-card[hidden] { display: none; }
+.house-card strong { font-size: 1.8rem; line-height: 1; font-weight: 800; }
+.house-card.is-great strong { color: #1f7a3a; }
+.house-card.is-blown strong { color: #c92e37; }
+@keyframes card-pop { from { transform: translate(-50%, 8px) scale(0.85); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+
+/* The road and the judges' ute */
+.street-road { position: relative; overflow: hidden; height: 64px; background: #2b2f36; border-top: 4px solid #8d939c; }
+.street-road::after { content: ""; position: absolute; left: 0; right: 0; top: 30px; border-top: 3px dashed #e8d27a; opacity: 0.7; }
+.judges-ute { position: absolute; left: 0; top: 6px; width: 120px; height: 50px; transform: translateX(-130px); z-index: 1; }
+.judges-ute svg { display: block; width: 100%; height: 100%; }
+.ute-tray { fill: #c92e37; } .ute-cab { fill: #e23c45; } .ute-window { fill: #bfe3ff; }
+.ute-wheel { fill: #1a1a1a; } .ute-hub { fill: #bbb; }
+.ute-sign { fill: var(--gold); } .ute-sign-text { font-family: var(--font); font-size: 8px; font-weight: 800; fill: #2a1d12; text-anchor: middle; }
+.ute-light { fill: #fff6c4; filter: drop-shadow(0 0 4px #fff6c4); }
+
+/* ---------- Results ---------- */
+.street-results { margin-top: 16px; padding: 18px 20px; border-radius: 16px; background: #fff8ea; color: #2a1d12; text-align: center; }
+.street-results h2 { margin: 4px 0 6px; font-size: 1.5rem; font-weight: 800; font-stretch: 85%; }
+.street-results p { margin: 0 0 10px; color: #5a4936; }
+.results-stars { display: flex; justify-content: center; gap: 6px; font-size: 2.4rem; line-height: 1; color: #d8cbb4; }
+.results-stars .is-on { color: #f0a800; text-shadow: 0 0 12px rgba(255, 207, 90, 0.8); }
+.results-list { list-style: none; margin: 0 auto 14px; padding: 0; max-width: 560px; text-align: left; display: grid; gap: 4px; font-size: 0.9375rem; }
+.results-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
+.results-done { font-weight: 800; color: #1f7a3a; }
+
+.street-how { margin-top: 18px; color: var(--ink-2); }
+.street-how summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+.street-how ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; max-width: 75ch; }
+
+/* ---------- The picker ---------- */
+.picker-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(4, 10, 20, 0.55); }
+.picker-backdrop[hidden], .picker[hidden] { display: none; }
+.picker {
+  position: fixed; z-index: 21; left: 50%; bottom: 0; transform: translateX(-50%);
+  width: min(100%, 560px); max-height: min(80dvh, 640px); overflow-y: auto;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0;
+  background: #fff8ea; color: #2a1d12; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.4);
+}
+.picker-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.picker-head h3 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+.picker-request { margin: 4px 0 12px; color: #5a4936; font-style: italic; font-size: 0.9375rem; }
+.picker-options { display: grid; gap: 6px; }
+.pick-opt {
+  display: grid; grid-template-columns: 48px 1fr auto; grid-template-areas: "sw name facts" "sw fit fit"; align-items: center; gap: 2px 10px;
+  width: 100%; padding: 8px 10px; border-radius: 12px; border: 1.5px solid #e7d9bd; background: #fff; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.pick-opt:hover:not(:disabled), .pick-opt:focus-visible { border-color: var(--cane); outline: none; }
+.pick-opt.is-current { border-color: #1f7a3a; background: #eef8ef; }
+.pick-opt:disabled { opacity: 0.5; cursor: not-allowed; }
+.pick-none { grid-template-columns: 1fr; grid-template-areas: "name"; }
+.pick-swatch { grid-area: sw; display: block; width: 48px; height: 24px; border-radius: 6px; background: #14243a; }
+.pick-swatch svg { display: block; width: 100%; height: 100%; }
+.pick-swatch .bulb { opacity: 1; filter: drop-shadow(0 0 2px var(--c)); }
+.pick-swatch .wire { stroke: #555; }
+.pick-name { grid-area: name; font-weight: 750; display: flex; flex-direction: column; line-height: 1.2; }
+.pick-name small { font-weight: 500; color: #5a4936; }
+.pick-facts { grid-area: facts; display: flex; gap: 8px; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: #5a4936; }
+.pick-facts .is-warn { color: #c92e37; font-weight: 700; }
+.pick-notes { grid-area: fit; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.pick-notes:empty { display: none; }
+.pick-fit { font-size: 0.8125rem; font-weight: 700; }
+.pick-fit.is-yes { color: #1f7a3a; }
+.pick-fit.is-no { color: #c92e37; }
+
+@media (max-width: 720px) {
+  .street-hud { grid-template-columns: 1fr auto; }
+  .hud-go { grid-column: 1 / -1; }
+  .street-row { justify-content: flex-start; }
+  .house { flex: 0 0 230px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-night .bulb, .is-night .bulb-shape, .house-card { animation: none; }
+  .street-scene { transition: none; }
+}

@@ -632,10 +632,18 @@ test('the Santa Tracker is served at /santa, and /santa/ redirects there', async
   assert.equal(slash.headers.location, '/santa?demo');
 });
 
-test('the old /game address sends visitors to the Santa page for now', async () => {
+test('the games are served under /games, and the old /game address sends visitors there', async () => {
+  for (const [url, title] of [['/games', /Christmas games/], ['/games/street', /Light Up the Street/], ['/games/dash', /Summer Christmas Dash/]]) {
+    const page = await app.inject({ url });
+    assert.equal(page.statusCode, 200, url);
+    assert.match(page.body, title);
+    const slash = await app.inject({ url: `${url}/` });
+    assert.equal(slash.statusCode, 301);
+    assert.equal(slash.headers.location, url);
+  }
   for (const url of ['/game', '/game/']) {
     const res = await app.inject({ url });
-    assert.equal(res.statusCode, 302);
-    assert.equal(res.headers.location, '/santa');
+    assert.equal(res.statusCode, 301);
+    assert.equal(res.headers.location, '/games');
   }
 });

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Christmas games · Lights Down Under</title>
+  <meta name="description" content="Two free Christmas games: decorate a whole street before the judges drive past, or run across hot Aussie rooftops collecting bulbs.">
+  <meta property="og:title" content="Christmas games · Lights Down Under">
+  <meta property="og:description" content="Light up a street for the judges, or dash across summer rooftops collecting bulbs.">
+  <meta name="theme-color" content="#0b1a2a">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/vendor/fonts/files/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/vendor/fonts/standard.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/christmas-art.css">
+  <link rel="stylesheet" href="/css/games.css">
+  <script type="module" src="/js/games-hub.js"></script>
+  <script defer src="https://analytics.forcequit.xyz/script.js" data-website-id="cebbd333-f5be-4e92-a5e3-5ddc4212beb7" data-domains="ldu.forcequit.xyz"></script>
+</head>
+<body class="page games-page">
+  <canvas class="snow" id="snow" aria-hidden="true"></canvas>
+  <header class="page-top">
+    <div class="brand">
+      <a class="wordmark" href="/">Lights Down Under</a>
+      <span class="maker"><span class="maker-dash">- </span>Forcequit</span>
+    </div>
+    <a class="btn btn-primary" href="/">Lights map</a>
+    <div class="festoon" id="festoon" aria-hidden="true"></div>
+  </header>
+
+  <main class="games-main" id="main">
+    <section class="games-hero">
+      <span class="games-hero-elf" aria-hidden="true" data-art="elfWave"></span>
+      <div>
+        <h1><span class="cane" aria-hidden="true" data-art="cane"></span>Christmas games<span class="cane cane--flip" aria-hidden="true" data-art="cane"></span></h1>
+        <p class="games-lede">Two quick games for the long, warm nights before Christmas. Your best scores stay on this device.</p>
+      </div>
+      <span class="games-hero-elf" aria-hidden="true" data-art="elfGift"></span>
+    </section>
+
+    <div class="game-cards">
+      <a class="game-card game-card--street" href="/games/street">
+        <span class="game-card-art" aria-hidden="true">
+          <svg viewBox="0 0 240 130">
+            <rect class="gc-ground" x="0" y="110" width="240" height="20"/>
+            <path class="gc-roof" d="M28 62 L70 28 L112 62z"/><rect class="gc-wall" x="38" y="60" width="64" height="50"/>
+            <rect class="gc-window" x="48" y="72" width="16" height="14"/><rect class="gc-door" x="76" y="80" width="14" height="30"/>
+            <path class="gc-roof gc-roof--b" d="M128 66 L172 34 L216 66z"/><rect class="gc-wall gc-wall--b" x="138" y="64" width="68" height="46"/>
+            <rect class="gc-window" x="148" y="76" width="16" height="14"/><rect class="gc-window" x="178" y="76" width="16" height="14"/>
+            <g class="gc-bulbs">
+              <circle cx="32" cy="60" r="3" class="b1"/><circle cx="44" cy="51" r="3" class="b2"/><circle cx="56" cy="41" r="3" class="b3"/><circle cx="70" cy="30" r="3" class="b4"/>
+              <circle cx="84" cy="41" r="3" class="b1"/><circle cx="96" cy="51" r="3" class="b2"/><circle cx="108" cy="60" r="3" class="b3"/>
+              <circle cx="132" cy="64" r="3" class="b4"/><circle cx="146" cy="54" r="3" class="b1"/><circle cx="160" cy="44" r="3" class="b2"/><circle cx="172" cy="36" r="3" class="b3"/>
+              <circle cx="186" cy="45" r="3" class="b4"/><circle cx="200" cy="55" r="3" class="b1"/><circle cx="212" cy="64" r="3" class="b2"/>
+            </g>
+            <path class="gc-star" d="M70 12l3 7 7 .6-5.4 4.6 1.7 7-6.3-3.8-6.3 3.8 1.7-7-5.4-4.6 7-.6z"/>
+          </svg>
+        </span>
+        <span class="game-card-text">
+          <strong>Light Up the Street</strong>
+          <span>Decorate every house on the street before the judges drive past. Watch the budget, don’t blow the fuse, and give each owner what they asked for.</span>
+          <span class="game-card-best" id="streetBest"></span>
+        </span>
+        <span class="btn btn-primary game-card-go">Play</span>
+      </a>
+
+      <a class="game-card game-card--dash" href="/games/dash">
+        <span class="game-card-art" aria-hidden="true">
+          <svg viewBox="0 0 240 130">
+            <defs><linearGradient id="gcSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset="1" stop-color="#ffd27a"/></linearGradient></defs>
+            <rect x="0" y="0" width="240" height="130" fill="url(#gcSky)"/>
+            <circle cx="186" cy="58" r="20" fill="#fff1b8"/>
+            <path class="gc-iron" d="M0 96h96v34H0z"/><path class="gc-iron" d="M120 84h120v46H120z"/>
+            <g class="gc-bulbs"><circle cx="40" cy="70" r="4" class="b1"/><circle cx="56" cy="62" r="4" class="b3"/><circle cx="72" cy="58" r="4" class="b2"/><circle cx="150" cy="60" r="4" class="b4"/></g>
+          </svg>
+          <span class="gc-elf" data-art="elfWave"></span>
+        </span>
+        <span class="game-card-text">
+          <strong>Summer Christmas Dash</strong>
+          <span>An elf in boardies runs across hot rooftops at sunset. Jump the gaps, collect the bulbs, and dodge sprinklers, possums and runaway Santa hats.</span>
+          <span class="game-card-best" id="dashBest"></span>
+        </span>
+        <span class="btn btn-primary game-card-go">Play</span>
+      </a>
+    </div>
+
+    <p class="games-more"><a href="/santa">Or plan Santa’s route on the Santa Tracker</a></p>
+  </main>
+</body>
+</html>

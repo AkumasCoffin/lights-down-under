@@ -1,0 +1,48 @@
+/* Summer Christmas Dash */
+.dash-main { flex: 1; width: min(100% - 32px, 1100px); margin: 0 auto; padding: 44px 0 40px; position: relative; z-index: 1; }
+.dash-main h1 { margin: 0 0 16px; font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 800; font-stretch: 75%; line-height: 1; color: var(--snow); text-shadow: 0 0 22px rgba(255, 207, 90, 0.35); }
+
+.dash-stage {
+  position: relative; aspect-ratio: 16 / 9; max-height: calc(100dvh - var(--topbar-h) - 150px); min-height: 280px;
+  border-radius: 18px; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  border: 6px solid transparent;
+  background-image: linear-gradient(#0b1a2a, #0b1a2a), repeating-linear-gradient(-45deg, var(--cane) 0 10px, #fff 10px 20px);
+  background-origin: border-box; background-clip: padding-box, border-box;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+.dash-stage canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+
+.dash-hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+.hud-pill { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 12px; border-radius: 999px; background: rgba(8, 19, 32, 0.72); color: #fff; font-size: 0.8125rem; }
+.hud-pill strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; color: var(--gold); }
+.hud-best { margin-left: auto; }
+.hud-pause {
+  pointer-events: auto; width: 34px; height: 34px; border-radius: 50%; border: 0;
+  background: rgba(8, 19, 32, 0.72); color: #fff; font: inherit; font-weight: 800; letter-spacing: -1px; cursor: pointer;
+}
+.hud-pause:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.dash-overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; background: rgba(8, 19, 32, 0.45); overflow-y: auto; }
+.dash-overlay[hidden] { display: none; }
+.overlay-card {
+  position: relative; width: min(100%, 460px); padding: 20px 22px; border-radius: 16px; text-align: center;
+  background: #fff8ea; color: #2a1d12; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+}
+.overlay-card h2 { margin: 0 0 8px; font-size: 1.7rem; font-weight: 800; font-stretch: 80%; }
+.overlay-card p { margin: 0 0 10px; color: #5a4936; line-height: 1.45; }
+.overlay-elf { position: absolute; top: -52px; left: 50%; width: 46px; height: 66px; margin-left: -23px; }
+.overlay-elf svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.overlay-keys { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 2px; font-size: 0.9375rem; }
+.overlay-dodge { font-size: 0.875rem; }
+.over-reason { font-weight: 800; color: #c92e37 !important; font-size: 1.05rem; }
+.overlay-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.dash-page #startPanel .overlay-card { margin-top: 40px; }
+
+@media (max-width: 640px) {
+  .dash-stage { aspect-ratio: 1 / 1; max-height: calc(100dvh - var(--topbar-h) - 120px); }
+  .overlay-card { padding: 16px; }
+  .overlay-card h2 { font-size: 1.4rem; }
+  .overlay-card p { font-size: 0.875rem; }
+  .overlay-elf { display: none; }
+  .dash-page #startPanel .overlay-card { margin-top: 0; }
+}

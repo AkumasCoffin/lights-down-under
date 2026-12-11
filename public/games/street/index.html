@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Light Up the Street · Lights Down Under</title>
+  <meta name="description" content="Decorate every house on the street before the judges drive past. A free Christmas lights game.">
+  <meta property="og:title" content="Light Up the Street · Lights Down Under">
+  <meta property="og:description" content="Decorate every house on the street before the judges drive past.">
+  <meta name="theme-color" content="#0b1a2a">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/vendor/fonts/files/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/vendor/fonts/standard.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/christmas-art.css">
+  <link rel="stylesheet" href="/css/games.css">
+  <link rel="stylesheet" href="/css/street.css">
+  <script type="module" src="/js/street.js"></script>
+  <script defer src="https://analytics.forcequit.xyz/script.js" data-website-id="cebbd333-f5be-4e92-a5e3-5ddc4212beb7" data-domains="ldu.forcequit.xyz"></script>
+</head>
+<body class="page games-page street-page">
+  <canvas class="snow" id="snow" aria-hidden="true"></canvas>
+  <header class="page-top">
+    <div class="brand">
+      <a class="wordmark" href="/">Lights Down Under</a>
+      <span class="maker"><span class="maker-dash">- </span>Forcequit</span>
+    </div>
+    <a class="btn" href="/games">All games</a>
+    <div class="festoon" id="festoon" aria-hidden="true"></div>
+  </header>
+
+  <main class="street-main" id="main">
+    <div class="street-head">
+      <h1>Light Up the Street</h1>
+      <nav class="street-levels" id="levels" aria-label="Streets"></nav>
+    </div>
+
+    <div class="street-hud">
+      <div class="hud-name">
+        <h2 id="streetName"></h2>
+        <p id="streetHelp">Tap a dashed spot on a house to decorate it. Then switch on the lights for the judges.</p>
+      </div>
+      <div class="hud-budget" aria-live="polite"><span>Budget left</span><strong id="budget"></strong></div>
+      <button class="btn btn-primary hud-go" id="goBtn" type="button">Switch on the lights</button>
+    </div>
+
+    <div class="street-scene" id="scene">
+      <div class="street-inner">
+      <div class="street-row" id="houses"></div>
+      <div class="street-road" aria-hidden="true">
+        <div class="judges-ute" id="ute">
+          <svg viewBox="0 0 120 50">
+            <rect class="ute-sign" x="48" y="2" width="40" height="13" rx="2"/><text class="ute-sign-text" x="68" y="11.6">JUDGES</text>
+            <path class="ute-tray" d="M6 22h52v16H6z"/><path class="ute-cab" d="M58 38V16h26l14 12h14v10z"/>
+            <path class="ute-window" d="M64 19h17l9 8H64z"/>
+            <circle class="ute-wheel" cx="24" cy="40" r="8"/><circle class="ute-wheel" cx="92" cy="40" r="8"/>
+            <circle class="ute-hub" cx="24" cy="40" r="3"/><circle class="ute-hub" cx="92" cy="40" r="3"/>
+            <circle class="ute-light" cx="111" cy="32" r="2.5"/>
+          </svg>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <section class="street-results" id="results" hidden aria-live="polite"></section>
+
+    <details class="street-how">
+      <summary>How to play</summary>
+      <ul>
+        <li>Every house has six spots: the roofline, the top of the roof, the windows, the front fence, and both sides of the yard.</li>
+        <li>Each decoration costs money from the street’s budget and draws power from that house’s fuse. Go over a house’s fuse and its lights blow.</li>
+        <li>The judges give each house up to 50 points for how much of it is lit, 40 for giving the owners what they asked for, and 10 for using three or more kinds of decoration.</li>
+        <li>Stars compare your street with the best the elves could do on that budget. Get a star to unlock the next street.</li>
+      </ul>
+    </details>
+  </main>
+
+  <div class="picker-backdrop" id="pickerBackdrop" hidden></div>
+  <div class="picker" id="picker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" hidden>
+    <div class="picker-head">
+      <h3 id="pickerTitle"></h3>
+      <button class="btn picker-close" id="pickerClose" type="button">Done</button>
+    </div>
+    <p class="picker-request" id="pickerRequest"></p>
+    <div class="picker-options" id="pickerOptions"></div>
+  </div>
+</body>
+</html>

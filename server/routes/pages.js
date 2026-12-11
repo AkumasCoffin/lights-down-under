@@ -333,9 +333,19 @@ export default async function pageRoutes(app) {
   app.get('/santa/', async (request, reply) => reply.redirect(`/santa${request.url.slice('/santa/'.length)}`, 301));
   app.get('/santa/index.html', async (request, reply) => reply.redirect('/santa', 301));
 
-  // The old Present Drop game was at /game. Until a new game takes the address, send visitors to the
-  // Santa page (a temporary redirect, so nothing remembers it).
-  for (const url of ['/game', '/game/', '/game/index.html']) app.get(url, async (request, reply) => reply.redirect('/santa', 302));
+  // The games: a page listing them at /games, and each game under it (files in public/games/).
+  const gamePages = { '/games': 'index.html', '/games/street': 'street/index.html', '/games/dash': 'dash/index.html' };
+  const gameHtml = new Map();
+  for (const [url, file] of Object.entries(gamePages)) {
+    app.get(url, async (request, reply) => {
+      if (!gameHtml.has(url) || !config.isProd) gameHtml.set(url, await fs.readFile(path.join(root, 'public', 'games', ...file.split('/')), 'utf8'));
+      return reply.type('text/html; charset=utf-8').header('Cache-Control', HTML_CACHE).send(gameHtml.get(url));
+    });
+    app.get(`${url}/`, async (request, reply) => reply.redirect(url, 301));
+    app.get(`${url}/index.html`, async (request, reply) => reply.redirect(url, 301));
+  }
+  // The old Present Drop game was at /game: send its visitors to the games.
+  for (const url of ['/game', '/game/', '/game/index.html']) app.get(url, async (request, reply) => reply.redirect('/games', 301));
 
   app.get('/og/:file', async (request, reply) => {
     const id = Number(/^(\d+)\.jpg$/.exec(request.params.file)?.[1]);
@@ -367,7 +377,7 @@ export default async function pageRoutes(app) {
 
   app.get('/sitemap.xml', async (request, reply) => {
     const season = currentSeason();
-    const urls = [abs('/'), abs('/santa'), abs('/terms'), abs('/privacy')];
+    const urls = [abs('/'), abs('/santa'), abs('/games'), abs('/games/street'), abs('/games/dash'), abs('/terms'), abs('/privacy')];
     for (const state of STATES) {
       const suburbs = suburbsIn(state, season);
       if (!suburbs.length) continue;

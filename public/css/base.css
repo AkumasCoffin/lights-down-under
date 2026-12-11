@@ -190,6 +190,11 @@ textarea.input { min-height: 96px; resize: vertical; }
 @keyframes santa-live { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .santa-btn.is-live .santa-live { animation: none; } }
 
+/* Games button in the map header: elf-green trim */
+.games-btn { gap: 8px; text-decoration: none; color: var(--ink); }
+.games-btn svg { width: 18px; height: 18px; flex: none; color: #3fd46a; }
+.games-btn:hover { color: var(--ink); border-color: #3fd46a; }
+
 /* Discord button in the headers */
 .discord-btn { gap: 8px; text-decoration: none; color: var(--ink); }
 .discord-btn svg { width: 18px; height: 18px; flex: none; }

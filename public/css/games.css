@@ -1,0 +1,66 @@
+/* The games pages: the same snowy Christmas night as the Santa Tracker. */
+.games-page {
+  background:
+    radial-gradient(1px 1px at 12% 18%, #fff8 50%, transparent 51%),
+    radial-gradient(1px 1px at 68% 9%, #fff7 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 84% 30%, #fff9 50%, transparent 51%),
+    radial-gradient(1px 1px at 33% 42%, #fff6 50%, transparent 51%),
+    radial-gradient(ellipse at 50% -10%, #1d3c63 0%, #0b1a2a 55%, #081320 100%) fixed;
+}
+.games-page .snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+.games-page .cane { display: inline-block; width: 0.55em; height: 1.4em; }
+.games-page .cane--flip { transform: scaleX(-1); }
+.games-page .cane svg, .games-hero-elf svg, .gc-elf svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* ---------- The games page ---------- */
+.games-main { flex: 1; width: min(100% - 32px, 1080px); margin: 0 auto; padding: 56px 0 48px; position: relative; z-index: 1; }
+.games-hero { display: grid; grid-template-columns: 90px 1fr 90px; align-items: end; gap: 16px; text-align: center; margin-bottom: 36px; }
+.games-hero h1 {
+  display: inline-flex; align-items: center; gap: 14px; margin: 0;
+  font-size: clamp(2.2rem, 6.5vw, 4.2rem); font-weight: 800; font-stretch: 75%; line-height: 1;
+  color: var(--snow); text-shadow: 0 0 24px rgba(255, 207, 90, 0.35);
+}
+.games-hero-elf { display: block; width: 74px; height: 108px; margin: 0 auto; }
+.games-lede { margin: 14px auto 0; max-width: 52ch; color: var(--ink-2); font-size: 1.0625rem; }
+
+.game-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+.game-card {
+  position: relative; display: flex; flex-direction: column; gap: 14px; padding: 14px 14px 18px;
+  border-radius: 18px; background: #fff8ea; color: #2a1d12; text-decoration: none;
+  border: 6px solid transparent;
+  background-image: linear-gradient(#fff8ea, #fff8ea), repeating-linear-gradient(-45deg, var(--cane) 0 10px, #fff 10px 20px);
+  background-origin: border-box; background-clip: padding-box, border-box;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease;
+}
+.game-card:hover { transform: translateY(-3px); }
+.game-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+.game-card-art { position: relative; display: block; border-radius: 10px; overflow: hidden; aspect-ratio: 24 / 13; background: #10233b; }
+.game-card-art > svg { display: block; width: 100%; height: 100%; }
+.game-card-text { display: flex; flex-direction: column; gap: 6px; padding: 0 4px; }
+.game-card-text strong { font-size: 1.5rem; font-weight: 800; font-stretch: 80%; line-height: 1.05; }
+.game-card-text > span { color: #5a4936; line-height: 1.45; }
+.game-card-best:empty { display: none; }
+.game-card-best { color: #1f7a3a !important; font-weight: 700; }
+.game-card-go { align-self: flex-start; margin: 2px 4px 0; pointer-events: none; }
+.gc-ground { fill: #1d3a2a; }
+.gc-wall { fill: #3a4a63; } .gc-wall--b { fill: #4a3a55; }
+.gc-roof { fill: #23324a; } .gc-roof--b { fill: #2e2440; }
+.gc-window { fill: #ffd27a; opacity: 0.85; }
+.gc-door { fill: #1a1410; }
+.gc-iron { fill: #8a96a6; }
+.gc-star { fill: var(--gold); filter: drop-shadow(0 0 4px var(--gold)); }
+.gc-bulbs circle { filter: drop-shadow(0 0 3px currentColor); animation: gc-twinkle 1.6s ease-in-out infinite alternate; }
+.gc-bulbs .b1 { fill: #ff4d57; color: #ff4d57; } .gc-bulbs .b2 { fill: #ffb547; color: #ffb547; animation-delay: -0.4s; }
+.gc-bulbs .b3 { fill: #3fd46a; color: #3fd46a; animation-delay: -0.8s; } .gc-bulbs .b4 { fill: #5fb8ff; color: #5fb8ff; animation-delay: -1.2s; }
+@keyframes gc-twinkle { from { opacity: 0.55; } to { opacity: 1; } }
+.gc-elf { position: absolute; left: 20%; bottom: 25%; width: 13%; height: 46%; }
+.games-more { text-align: center; margin: 30px 0 0; }
+.games-more a { color: var(--gold); font-weight: 700; }
+
+@media (max-width: 640px) {
+  .games-hero { grid-template-columns: 1fr; }
+  .games-hero-elf { display: none; }
+  .games-main { padding-top: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .gc-bulbs circle { animation: none; } .game-card { transition: none; } }

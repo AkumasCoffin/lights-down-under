@@ -593,9 +593,9 @@ body { overflow: hidden; }
   .topbar .near-me-label { white-space: nowrap; }
   .topbar .search { min-width: 180px; }
 }
-@media (min-width: 860px) and (max-width: 1319.98px) {
-  .topbar .discord-btn, .topbar .santa-btn { padding: 0 12px; }
-  .topbar .discord-btn .near-me-label, .topbar .santa-btn .near-me-label { display: none; }
+@media (min-width: 860px) and (max-width: 1439.98px) {
+  .topbar .discord-btn, .topbar .santa-btn, .topbar .games-btn { padding: 0 12px; }
+  .topbar .discord-btn .near-me-label, .topbar .santa-btn .near-me-label, .topbar .games-btn .near-me-label { display: none; }
 }
 @media (min-width: 860px) and (max-width: 1079.98px) {
   #nearMeBtn { padding: 0 12px; }
@@ -603,9 +603,9 @@ body { overflow: hidden; }
 }
 /* Phones: Discord sits beside the search box on the second header row. */
 @media (max-width: 859.98px) {
-  .topbar .search { flex: 1 1 calc(100% - 128px); }
-  .topbar .discord-btn, .topbar .santa-btn { order: 4; padding: 0 12px; }
-  .topbar .discord-btn .near-me-label, .topbar .santa-btn .near-me-label { display: none; }
+  .topbar .search { flex: 1 1 calc(100% - 184px); }
+  .topbar .discord-btn, .topbar .santa-btn, .topbar .games-btn { order: 4; padding: 0 12px; }
+  .topbar .discord-btn .near-me-label, .topbar .santa-btn .near-me-label, .topbar .games-btn .near-me-label { display: none; }
 }
 
 /* ---------- Light streets ----------

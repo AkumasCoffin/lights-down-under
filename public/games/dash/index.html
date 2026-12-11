@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Summer Christmas Dash · Lights Down Under</title>
+  <meta name="description" content="Run across hot Aussie rooftops at sunset, collecting Christmas bulbs and dodging sprinklers, possums and runaway Santa hats.">
+  <meta property="og:title" content="Summer Christmas Dash · Lights Down Under">
+  <meta property="og:description" content="Run across hot Aussie rooftops at sunset, collecting Christmas bulbs.">
+  <meta name="theme-color" content="#0b1a2a">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/vendor/fonts/files/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/vendor/fonts/standard.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/christmas-art.css">
+  <link rel="stylesheet" href="/css/games.css">
+  <link rel="stylesheet" href="/css/dash.css">
+  <script type="module" src="/js/dash.js"></script>
+  <script defer src="https://analytics.forcequit.xyz/script.js" data-website-id="cebbd333-f5be-4e92-a5e3-5ddc4212beb7" data-domains="ldu.forcequit.xyz"></script>
+</head>
+<body class="page games-page dash-page">
+  <canvas class="snow" id="snow" aria-hidden="true"></canvas>
+  <header class="page-top">
+    <div class="brand">
+      <a class="wordmark" href="/">Lights Down Under</a>
+      <span class="maker"><span class="maker-dash">- </span>Forcequit</span>
+    </div>
+    <a class="btn" href="/games">All games</a>
+    <div class="festoon" id="festoon" aria-hidden="true"></div>
+  </header>
+
+  <main class="dash-main" id="main">
+    <h1>Summer Christmas Dash</h1>
+
+    <div class="dash-stage" id="stage">
+      <canvas id="game" aria-label="Summer Christmas Dash. Press space, or tap, to jump." role="img"></canvas>
+      <div class="dash-hud" aria-hidden="true">
+        <span class="hud-pill"><span>Score</span><strong id="score">0</strong></span>
+        <span class="hud-pill"><span>Bulbs</span><strong id="bulbs">0</strong></span>
+        <span class="hud-pill hud-best"><span>Best</span><strong id="best">0</strong></span>
+        <button class="hud-pause" id="pauseBtn" type="button" aria-label="Pause">II</button>
+      </div>
+
+      <div class="dash-overlay" id="startPanel">
+        <div class="overlay-card">
+          <span class="overlay-elf" aria-hidden="true" data-art="elfWave"></span>
+          <h2>Ready, set, run!</h2>
+          <p>It’s a stinking hot Christmas Eve and the bulbs have blown off the roofs. Run across the rooftops and grab them before the sun goes down.</p>
+          <ul class="overlay-keys">
+            <li><strong>Jump:</strong> tap the game, or press Space</li>
+            <li><strong>Jump higher:</strong> hold it down</li>
+            <li><strong>Jump again in the air:</strong> tap once more</li>
+          </ul>
+          <p class="overlay-dodge">Don’t fall between the houses, and watch out for sprinklers, possums and runaway Santa hats.</p>
+          <button class="btn btn-primary" id="startBtn" type="button">Start running</button>
+        </div>
+      </div>
+
+      <div class="dash-overlay" id="overPanel" hidden>
+        <div class="overlay-card" aria-live="polite">
+          <p class="over-reason" id="overReason"></p>
+          <h2 id="overScore"></h2>
+          <p id="overDetail"></p>
+          <div class="overlay-actions">
+            <button class="btn btn-primary" id="againBtn" type="button">Run again</button>
+            <button class="btn" id="copyBtn" type="button">Copy my score</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-overlay" id="pausePanel" hidden>
+        <div class="overlay-card">
+          <h2>Paused</h2>
+          <button class="btn btn-primary" id="resumeBtn" type="button">Keep running</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
