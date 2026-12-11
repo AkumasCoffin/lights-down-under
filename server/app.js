@@ -23,15 +23,18 @@ function tileOrigin(url) {
   return m ? m[1] + m[2].replace(/\{s\}/, '*') : '';
 }
 
+// Self-hosted Umami analytics: its script, and where it sends page views.
+const ANALYTICS = 'https://analytics.forcequit.xyz';
+
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://challenges.cloudflare.com",
+  `script-src 'self' https://challenges.cloudflare.com ${ANALYTICS}`,
   "frame-src https://challenges.cloudflare.com",
   `img-src 'self' data: blob: ${tileOrigin(config.tiles.url)}${config.r2.mediaUrl ? ` ${new URL(config.r2.mediaUrl).origin}` : ''}`,
   // Leaflet positions tiles and markers with inline style attributes.
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self' ${ANALYTICS}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",
