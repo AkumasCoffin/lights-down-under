@@ -21,6 +21,14 @@
   background: rgba(8, 19, 32, 0.72); color: #fff; font: inherit; font-weight: 800; letter-spacing: -1px; cursor: pointer;
 }
 .hud-pause:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* Sound and music on/off: a slash or cross shows when it's off */
+.hud-sound { display: grid; place-items: center; padding: 0; }
+.hud-sound svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hud-sound .hs-fill { fill: currentColor; stroke: none; }
+.hud-sound .hs-off { display: none; stroke: #ff6b73; }
+.hud-sound[aria-pressed="false"] { color: rgba(255, 255, 255, 0.55); }
+.hud-sound[aria-pressed="false"] .hs-on { display: none; }
+.hud-sound[aria-pressed="false"] .hs-off { display: inline; }
 
 .dash-overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; background: rgba(8, 19, 32, 0.45); overflow-y: auto; }
 .dash-overlay[hidden] { display: none; }
@@ -51,7 +59,7 @@
 .dash-play { touch-action: none; }
 .dash-play canvas { cursor: default; }
 .dash-play .hud-pill { white-space: nowrap; }
-.dash-play .dash-hud .hud-pause { margin-left: auto; }
+.dash-play .dash-hud .hud-sound:first-of-type { margin-left: auto; }
 .pad { display: none; }
 @media (pointer: coarse) {
   .pad { display: block; position: absolute; inset: auto 0 0 0; height: 0; z-index: 2; }

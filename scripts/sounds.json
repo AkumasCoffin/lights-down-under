@@ -1,0 +1,28 @@
+{
+  "_about": "Which pack file each game sound comes from (Kenney's CC0 packs). Make them with: node scripts/make-sounds.js <folder with the unzipped packs>",
+  "dash": {
+    "jump": "interface-sounds/Audio/maximize_008.ogg",
+    "doubleJump": "interface-sounds/Audio/maximize_003.ogg",
+    "dash": "interface-sounds/Audio/maximize_006.ogg",
+    "land": "impact-sounds/Audio/footstep_concrete_000.ogg",
+    "bump": "impact-sounds/Audio/impactWood_light_002.ogg",
+    "bulb": "interface-sounds/Audio/glass_005.ogg",
+    "present": "interface-sounds/Audio/glass_002.ogg",
+    "smash": "impact-sounds/Audio/impactWood_heavy_000.ogg",
+    "esky": "impact-sounds/Audio/impactPlate_light_000.ogg",
+    "stomp": "impact-sounds/Audio/impactSoft_heavy_000.ogg",
+    "swoop": "interface-sounds/Audio/minimize_004.ogg",
+    "hurt": "impact-sounds/Audio/impactPunch_heavy_000.ogg",
+    "heartLost": "impact-sounds/Audio/impactPunch_medium_000.ogg",
+    "bagDrop": "interface-sounds/Audio/drop_004.ogg",
+    "knockedOut": "interface-sounds/Audio/error_006.ogg",
+    "vegemite": "interface-sounds/Audio/confirmation_002.ogg",
+    "treat": "interface-sounds/Audio/drop_002.ogg",
+    "bagFound": "music-jingles/Audio/8-Bit jingles/jingles_NES09.ogg",
+    "bagGot": "interface-sounds/Audio/confirmation_004.ogg",
+    "snag": "interface-sounds/Audio/bong_001.ogg",
+    "checkpoint": "impact-sounds/Audio/impactBell_heavy_002.ogg",
+    "santaWaits": "interface-sounds/Audio/error_002.ogg",
+    "win": "music-jingles/Audio/Steel jingles/jingles_STEEL02.ogg"
+  }
+}

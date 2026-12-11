@@ -1,6 +1,29 @@
 // Summer Christmas Dash: an elf in boardies runs across hot Aussie rooftops to get the bulbs back to Santa.
 // A platformer: run either way, jump, bump your head on presents and crackers, stomp possums, and dash.
 import { setUpPage, readBest, saveBest, REDUCED } from './games-common.js';
+import { loadSounds, play, music, soundButtons } from './game-audio.js';
+
+// ---------- Sounds (public/sounds/dash, made by scripts/make-sounds.js) ----------
+// How loud each plays, and `vary`: a little random pitch so the ones heard a lot don't get samey.
+const SOUNDS = {
+  jump: { volume: 0.45, vary: 0.05 }, doubleJump: { volume: 0.5, vary: 0.04 }, dash: { volume: 0.45 },
+  land: { volume: 0.3, vary: 0.1 }, bump: { volume: 0.55, vary: 0.06 }, bulb: { volume: 0.4, gap: 0.02 },
+  present: { volume: 0.5, vary: 0.04 }, smash: { volume: 0.65, vary: 0.08 }, esky: { volume: 0.55, vary: 0.08 },
+  stomp: { volume: 0.65, vary: 0.08 }, swoop: { volume: 0.45 }, hurt: { volume: 0.7 }, heartLost: { volume: 0.6 },
+  bagDrop: { volume: 0.65 }, knockedOut: { volume: 0.6 }, vegemite: { volume: 0.55 }, treat: { volume: 0.5, vary: 0.06 },
+  bagFound: { volume: 0.55 }, bagGot: { volume: 0.6 }, snag: { volume: 0.55 }, checkpoint: { volume: 0.5 },
+  santaWaits: { volume: 0.45 }, win: { volume: 0.65 },
+};
+loadSounds(Object.fromEntries(Object.entries(SOUNDS).map(([name, s]) => [name, { url: `/sounds/dash/${name}.mp3`, ...s }])));
+soundButtons(document.getElementById('sfxBtn'), document.getElementById('musicBtn'));
+// Bulbs picked up close together climb in pitch, like a run of coins
+let bulbRun = 0;
+let bulbAt = -1;
+function bulbSound() {
+  bulbRun = time - bulbAt < 0.6 ? Math.min(bulbRun + 1, 10) : 0;
+  bulbAt = time;
+  play('bulb', { rate: 1 + bulbRun * 0.05 });
+}
 
 setUpPage();
 const $ = (id) => document.getElementById(id);
@@ -254,6 +277,7 @@ const best = readBest('dash-levels', {});
 const input = { left: false, right: false, jump: false, dash: false, stick: 0, touchJump: false, touchDash: false };
 
 function setUp(i) {
+  music(false);
   level = i;
   L = build(LEVELS[i]);
   cam = 0; time = 0; got = 0; score = 0; falls = 0; shake = 0; winT = 0; dashWas = false;
@@ -337,6 +361,7 @@ function popBulb(b) {
 
 function bump(b, hard = false) {
   b.bump = 0.15;
+  play(b.type === 'c' ? 'bagFound' : 'pmvg'.includes(b.type) ? 'present' : 'bump');
   if (hard && b.type === 'm') { while (b.hits-- > 1) popBulb(b); } // the whole big present at once
   // Anything standing on it gets knocked off
   for (const e of L.enemies) if (!e.dead && Math.abs(e.y - b.y) < 3 && Math.abs(e.x - (b.x + BLOCK / 2)) < BLOCK) defeat(e);
@@ -364,6 +389,7 @@ function bump(b, hard = false) {
 function smash(b) {
   if (b.broken) return;
   b.broken = true;
+  play(b.type === 'e' ? 'esky' : 'smash');
   // The eskies stacked on top come down with it
   for (const o of L.blocks) if (o.type === 'e' && b.type === 'e' && !o.broken && Math.abs(o.x - b.x) < 1 && Math.abs(o.y + BLOCK - b.y) < 1) smash(o);
   score += 10;
@@ -376,6 +402,7 @@ function smash(b) {
 
 function defeat(e) {
   e.dead = true;
+  play('stomp');
   e.vy = -240;
   e.vx = (e.x > elf.x ? 1 : -1) * 90;
   score += 100;
@@ -388,6 +415,7 @@ function hurt() {
     // A snag from the sizzle soaks up a hit
     elf.hearts--;
     elf.invuln = 1.6;
+    play('heartLost');
     pops.push({ x: elf.x, y: elf.y - 64, text: 'Lost a heart!', t: 0 });
     return;
   }
@@ -395,11 +423,13 @@ function hurt() {
     // Drop a bag (it bounces off; go and grab it again) instead of getting knocked out
     const id = elf.bags.pop();
     elf.invuln = 1.6;
+    play('bagDrop');
     pickups.push({ type: 'bag', id, x: elf.x, y: elf.y - 30, vx: -elf.face * 90, vy: -260, rise: 0, wait: 0.8 });
     pops.push({ x: elf.x, y: elf.y - 64, text: 'Dropped the goon bag!', t: 0 });
     return;
   }
   elf.dying = 0.001;
+  play('hurt');
   elf.vy = -420;
   elf.vx = 0;
 }
@@ -429,6 +459,7 @@ function pressJump() {
     // double jump up from the roof to climb onto them.)
     elf.slam = (elf.standingOn || []).some((b) => !b.broken && b.y >= elf.y && b.y - elf.y <= 130);
     elf.flip = 0.35;
+    play('doubleJump');
     for (let i = 0; i < 8; i++) sparks.push({ x: elf.x + rand(-10, 10), y: elf.y - 2, vx: rand(-70, 70), vy: rand(10, 60), life: 0.35, c: '#ffffff' });
     return;
   }
@@ -526,14 +557,16 @@ function start() {
   for (const id of ['startPanel', 'overPanel', 'pausePanel']) $(id).hidden = true;
   $('pad').hidden = false;
   last = null;
+  music(true);
   requestAnimationFrame(loop);
 }
-function pause() { state = 'paused'; $('pad').hidden = true; $('pausePanel').hidden = false; $('resumeBtn').focus(); }
-function resume() { if (state !== 'paused') return; state = 'running'; $('pad').hidden = false; $('pausePanel').hidden = true; last = null; requestAnimationFrame(loop); }
+function pause() { music(false); state = 'paused'; $('pad').hidden = true; $('pausePanel').hidden = false; $('resumeBtn').focus(); }
+function resume() { if (state !== 'paused') return; music(true); state = 'running'; $('pad').hidden = false; $('pausePanel').hidden = true; last = null; requestAnimationFrame(loop); }
 
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function finish() {
   state = 'over';
+  music(false);
   $('pad').hidden = true;
   const def = LEVELS[level];
   const need = Math.ceil(L.totalBulbs * 0.75);
@@ -628,13 +661,16 @@ function update(dt) {
     if (elf.flip > 0) elf.flip -= dt;
     if (elf.buf > 0) {
       elf.buf -= dt;
-      if (elf.since < COYOTE) { elf.vy = -(JUMP * (elf.vegemite > 0 ? 1.15 : 1) + Math.abs(elf.vx) * 0.12); elf.buf = 0; elf.since = COYOTE; elf.onGround = false; }
+      if (elf.since < COYOTE) { elf.vy = -(JUMP * (elf.vegemite > 0 ? 1.15 : 1) + Math.abs(elf.vx) * 0.12); elf.buf = 0; elf.since = COYOTE; elf.onGround = false; play('jump'); }
     }
     // Holding jump floats you higher; a double jump always goes its full height, tapped or held
     elf.vy += (elf.vy < 0 && (jumpHeld || elf.doubleJumped) ? G_UP : G_DOWN) * dt;
     elf.vy = Math.min(elf.vy, 720);
+    const wasUp = !elf.onGround;
+    const fallSpeed = elf.vy;
     moveElf(dt, dashing);
-    if (elf.y > H + 60) { respawn(); return; }
+    if (wasUp && elf.onGround && fallSpeed > 420) play('land', { volume: Math.min(1, fallSpeed / 700) });
+    if (elf.y > H + 60) { play('knockedOut'); respawn(); return; }
     elf.runT += Math.abs(elf.vx) * dt;
     if (elf.invuln > 0) elf.invuln -= dt;
     if (elf.vegemite > 0) {
@@ -646,6 +682,7 @@ function update(dt) {
     // The dash: a burst of dust as it kicks in, then afterimages and dust while it lasts
     const fast = dashing && Math.abs(elf.vx) > WALK + 10;
     if (fast && !dashWas) {
+      play('dash');
       for (let i = 0; i < 8; i++) sparks.push({ x: elf.x - elf.face * 6, y: elf.y - rand(4, 30), vx: -elf.face * rand(60, 160), vy: rand(-40, 40), life: 0.35, c: '#fff6d8' });
     }
     dashWas = fast;
@@ -665,7 +702,7 @@ function update(dt) {
   for (const b of L.bulbs) {
     if (b.taken) { b.t += dt; continue; }
     if (!elf.dying && hit(box, { x: b.x - 7, y: b.y - 9, w: 14, h: 18 })) {
-      b.taken = true; collect(10);
+      b.taken = true; collect(10); bulbSound();
       for (let i = 0; i < 6; i++) sparks.push({ x: b.x, y: b.y, vx: rand(-90, 90), vy: rand(-140, -20), life: 0.5, c: b.c });
     }
   }
@@ -689,7 +726,7 @@ function update(dt) {
         // Hovering and flapping hard before the dive: your chance to jump up and get it
         e.windup -= dt;
         e.y = e.baseY + Math.sin(time * 40) * 2;
-        if (e.windup <= 0) e.swoop = { u: 0, x0: e.x, tx: elf.x, ty: elf.y - 26 };
+        if (e.windup <= 0) { e.swoop = { u: 0, x0: e.x, tx: elf.x, ty: elf.y - 26 }; play('swoop'); }
       } else if (e.swoop) {
         // Diving down at where you were, then back up the other side
         const s = e.swoop;
@@ -761,6 +798,7 @@ function update(dt) {
     if (z.snags > 0 && !elf.dying && Math.abs(elf.x - z.x) < 24 && Math.abs(elf.y - z.top) < 30 && elf.hearts < 3) {
       z.snags--; z.refill = 12; z.cool = 2;
       elf.hearts = Math.min(3, elf.hearts + 1); elf.heartsT = 30;
+      play('snag');
       score += 30;
       pops.push({ x: z.x, y: z.top - 60, text: 'Snag in bread! +1 heart', t: 0 });
     }
@@ -799,6 +837,7 @@ function update(dt) {
     if (p.wait > 0) p.wait -= dt;
     if (!elf.dying && p.rise <= 0 && !(p.wait > 0) && hit(box, { x: p.x - 9, y: p.y - 16, w: 18, h: 16 })) {
       p.gone = true;
+      play(p.type === 'vegemite' ? 'vegemite' : p.type === 'bag' ? 'bagGot' : 'treat');
       if (p.type === 'vegemite') { elf.vegemite = 8; score += 50; pops.push({ x: p.x, y: p.y - 24, text: 'Vegemite! Happy little legs', t: 0 }); }
       else if (p.type === 'bag') {
         elf.bags.push(p.id);
@@ -827,6 +866,7 @@ function update(dt) {
     for (const id of fresh) banked.add(id);
     if (!h.on) {
       h.on = true; respawnAt = { x: h.x, y: h.top };
+      play('checkpoint');
       pops.push({ x: h.x, y: h.top - 80, text: fresh.length ? 'Checkpoint! Bags are safe' : 'Checkpoint!', t: 0 });
     } else if (fresh.length) pops.push({ x: h.x, y: h.top - 80, text: 'Bags are safe', t: 0 });
   }
@@ -836,12 +876,15 @@ function update(dt) {
     elf.vx = Math.min(elf.vx, 0);
     if (time - noBagT > 2.2) {
       noBagT = time;
+      play('santaWaits');
       const left = bagsNeeded - elf.bags.length;
       const text = bagsNeeded === 1 ? 'Oi! Where’s me goon bag?' : elf.bags.length ? `Still ${left} more goon bag${left > 1 ? 's' : ''} to find!` : `Oi! Where’s me ${bagsNeeded} goon bags?`;
       pops.push({ x: L.santa.x, y: L.santa.top - 90, text, t: 0 });
     }
   } else if (!elf.dying && elf.x > L.santa.x - 30) {
     state = 'won'; winT = 0; elf.vx = 0; dashWas = false; trail = [];
+    music(false);
+    play('win');
     elf.bags = []; santaHasBag = true;
     pops.push({ x: L.santa.x, y: L.santa.top - 90, text: bagsNeeded > 1 ? 'Ripper! All me goon bags!' : 'Ripper! Me goon bag!', t: 0 });
   }

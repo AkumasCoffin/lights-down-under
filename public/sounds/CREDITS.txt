@@ -1,0 +1,5 @@
+Sound effects: Kenney (www.kenney.nl), from the Impact Sounds, Interface Sounds and Music Jingles
+packs. Licence: Creative Commons Zero (CC0). Which file each sound came from: scripts/sounds.json.
+
+The background music is Jingle Bells (James Lord Pierpont, 1857) and Deck the Halls (traditional),
+both in the public domain, played by the browser (public/js/game-audio.js).
