@@ -54,47 +54,10 @@
   .fire-stage .dash-hud .hud-pill:nth-child(-n + 2) > span { display: none; }
 }
 
-/* Phones and tablets: the game is the only thing on screen, and the towns live in a menu */
-.menu-only, .menu-shade { display: none; }
-.hud-menu svg path { stroke-width: 2.4; }
+/* Phones (the full-screen layout is in dash.css): the Throw button clear of the notch and home bar */
 @media (pointer: coarse) and (max-width: 999px), (pointer: coarse) and (max-height: 560px) {
-  .fire-page { overflow: hidden; overscroll-behavior: none; }
-  .fire-page .page-top, .fire-page .snow { display: none; }
-  .fire-page .dash-main { position: fixed; inset: 0; z-index: 5; display: block; width: auto; max-width: none; margin: 0; padding: 0; }
-  .fire-page .fire-stage {
-    position: absolute; inset: 0; display: grid; place-items: center; width: 100%; height: 100%;
-    aspect-ratio: auto; max-height: none; min-height: 0; border: 0; border-radius: 0; box-shadow: none; background: #0b1a2a;
-  }
-  .fire-page .fire-stage canvas { width: 100%; height: 100%; }
-  .fire-stage .dash-hud {
-    top: calc(6px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right));
-  }
-  .fire-stage .hud-menu { display: grid; }
   .fire-page .throw-btn { right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); }
-
-  /* The menu slides in from the left, over the game */
-  .fire-page .fire-head {
-    position: fixed; inset: 0 auto 0 0; z-index: 20; width: min(320px, 86vw); margin: 0;
-    display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: start; gap: 16px;
-    padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
-    overflow-y: auto; background: #0d2034; box-shadow: 8px 0 30px rgba(0, 0, 0, 0.45);
-    transform: translateX(-105%); visibility: hidden; transition: transform 0.2s ease, visibility 0s 0.2s;
-  }
-  .menu-open .fire-head { transform: none; visibility: visible; transition: transform 0.2s ease; }
-  .fire-page .menu-shade:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(4, 10, 18, 0.55); }
-  .fire-page .menu-top { display: flex; justify-content: space-between; gap: 8px; }
-  .fire-page .dash-main h1 { display: block; font-size: 1.8rem; margin: 0; }
-  .fire-page .levels { flex-direction: column; flex-wrap: nowrap; overflow: visible; margin: 0; padding: 0; gap: 8px; }
-  .fire-page .level-btn {
-    flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px;
-    padding: 10px 14px; border-radius: 14px; text-align: left; white-space: normal;
-  }
-  .fire-page .level-num { font-size: 1rem; }
-  .fire-page .level-stars { flex: none; font-size: 0.9rem; }
 }
-/* Upright: a square game in the middle, with the score above it and room for your thumbs below */
 @media (pointer: coarse) and (max-width: 999px) and (orientation: portrait) {
-  .fire-page .fire-stage canvas { height: auto; max-height: 100%; aspect-ratio: 1 / 1; }
   .fire-page .throw-btn { width: 84px; height: 84px; right: calc(18px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); }
 }
-@media (prefers-reduced-motion: reduce) { .fire-page .fire-head { transition: none !important; } }

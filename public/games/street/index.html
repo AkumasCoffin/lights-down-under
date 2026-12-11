@@ -44,13 +44,21 @@
   </header>
 
   <main class="street-main" id="main">
-    <div class="street-head">
+    <div class="street-head" id="gameMenu">
+      <div class="menu-top menu-only">
+        <a class="btn" href="/games">All games</a>
+        <button class="btn" id="menuClose" type="button">Close</button>
+      </div>
       <h1>Light Up the Street</h1>
       <nav class="street-levels" id="levels" aria-label="Streets"></nav>
       <div class="lb-side" data-lb></div>
     </div>
+    <div class="menu-shade" id="menuShade" hidden></div>
 
     <div class="street-hud">
+      <button class="btn hud-menu menu-only" id="menuBtn" type="button" aria-label="Streets and menu" aria-controls="gameMenu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
       <div class="hud-name">
         <h2 id="streetName"></h2>
         <p id="streetHelp" aria-live="polite"></p>

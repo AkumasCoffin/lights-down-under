@@ -1,6 +1,6 @@
 // Santa's Fire Truck Run: Santa rides the back of the fire truck through town, throwing lollies to the
 // kids on the kerbs. Drag towards a kid and let go to throw; the dotted arc shows where it'll land.
-import { setUpPage, readBest, saveBest, REDUCED } from './games-common.js';
+import { setUpPage, readBest, saveBest, REDUCED, phoneMenu } from './games-common.js';
 import { loadSounds, play, music, soundButtons } from './game-audio.js';
 
 setUpPage();
@@ -420,7 +420,6 @@ addEventListener('keydown', (e) => {
     if (state === 'running') { e.preventDefault(); if (!e.repeat && !charge) startCharge(); }
     else if ((state === 'ready' || state === 'over') && !e.target.closest('button, a, input')) { e.preventDefault(); start(); }
   }
-  if (e.code === 'Escape' && document.body.classList.contains('menu-open')) { setMenu(false); return; }
   if ((e.code === 'KeyP' || e.code === 'Escape') && state === 'running') pause();
 });
 addEventListener('ldu-dialog-open', () => { if (state === 'running') pause(); });
@@ -429,16 +428,8 @@ addEventListener('keyup', (e) => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'running') pause(); });
 
-// ---------- Phones: the game fills the screen, and the towns are in a menu ----------
-function setMenu(open) {
-  document.body.classList.toggle('menu-open', open);
-  $('menuBtn').setAttribute('aria-expanded', String(open));
-  $('menuShade').hidden = !open;
-  if (open) { if (state === 'running') pause(); $('menuClose').focus(); } else $('menuBtn').focus();
-}
-$('menuBtn').addEventListener('click', () => setMenu(true));
-$('menuClose').addEventListener('click', () => setMenu(false));
-$('menuShade').addEventListener('click', () => setMenu(false));
+// Phones: the game fills the screen, and the towns are in a menu
+phoneMenu({ onOpen: () => { if (state === 'running') pause(); } });
 
 // ---------- Panels ----------
 function renderLevels() {
@@ -454,7 +445,7 @@ function renderLevels() {
     const st = document.createElement('span'); st.className = 'level-stars'; st.setAttribute('aria-hidden', 'true');
     st.textContent = unlocked(i) ? '★★★'.slice(0, stars) + '☆☆☆'.slice(stars) : 'Locked';
     b.append(num, st);
-    b.addEventListener('click', () => { setUp(i); showStart(); if (document.body.classList.contains('menu-open')) setMenu(false); });
+    b.addEventListener('click', () => { setUp(i); showStart(); });
     return b;
   }));
   // When the levels are a row you swipe along, keep the current one in view

@@ -45,15 +45,23 @@
   </header>
 
   <main class="dash-main" id="main">
-    <div class="fire-head">
+    <div class="fire-head" id="gameMenu">
+      <div class="menu-top menu-only">
+        <a class="btn" href="/games">All games</a>
+        <button class="btn" id="menuClose" type="button">Close</button>
+      </div>
       <h1>Summer Christmas Dash</h1>
       <nav class="levels" id="levels" aria-label="Levels"></nav>
       <div class="lb-side" data-lb></div>
     </div>
+    <div class="menu-shade" id="menuShade" hidden></div>
 
     <div class="dash-stage dash-play" id="stage">
       <canvas id="game" aria-label="Summer Christmas Dash. Run with A and D or the arrow keys, jump with Space, dash with Shift." role="img"></canvas>
       <div class="dash-hud">
+        <button class="hud-pause hud-sound hud-menu menu-only" id="menuBtn" type="button" aria-label="Levels and menu" aria-controls="gameMenu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
         <span class="hud-pill" aria-hidden="true"><span>Score</span><strong id="score">0</strong></span>
         <span class="hud-pill" aria-hidden="true"><span>Bulbs</span><strong id="bulbs">0</strong></span>
         <span class="hud-pill" aria-hidden="true"><span>Time</span><strong id="time">0:00</strong></span>

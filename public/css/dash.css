@@ -59,7 +59,7 @@
 .dash-play { touch-action: none; }
 .dash-play canvas { cursor: default; }
 .dash-play .hud-pill { white-space: nowrap; }
-.dash-play .dash-hud .hud-sound:first-of-type { margin-left: auto; }
+.dash-play .dash-hud #sfxBtn { margin-left: auto; }
 .pad { display: none; }
 @media (pointer: coarse) {
   .pad { display: block; position: absolute; inset: auto 0 0 0; height: 0; z-index: 2; }
@@ -157,3 +157,56 @@
 @media (min-width: 641px) and (max-width: 999px) and (orientation: portrait) {
   .dash-page .dash-stage { aspect-ratio: 4 / 3; }
 }
+
+/* Phones and tablets: the game is the only thing on screen, and the levels live in a menu */
+.menu-only, .menu-shade { display: none; }
+.hud-menu svg path { stroke-width: 2.4; }
+@media (pointer: coarse) and (max-width: 999px), (pointer: coarse) and (max-height: 560px) {
+  .dash-page { overflow: hidden; overscroll-behavior: none; }
+  .dash-page .page-top, .dash-page .snow { display: none; }
+  .dash-page .dash-main { position: fixed; inset: 0; z-index: 5; display: block; width: auto; max-width: none; margin: 0; padding: 0; }
+  .dash-page .dash-stage {
+    position: absolute; inset: 0; display: grid; place-items: center; width: 100%; height: 100%;
+    aspect-ratio: auto; max-height: none; min-height: 0; border: 0; border-radius: 0; box-shadow: none; background: #0b1a2a;
+  }
+  .dash-page .dash-stage canvas { width: 100%; height: 100%; }
+  .dash-page .dash-hud {
+    top: calc(6px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right));
+  }
+  .dash-page .hud-menu { display: grid; }
+  .dash-page .pad { left: env(safe-area-inset-left); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); }
+
+  /* The menu slides in from the left, over the game */
+  .dash-page .fire-head {
+    position: fixed; inset: 0 auto 0 0; z-index: 20; width: min(320px, 86vw); margin: 0;
+    display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: start; gap: 16px;
+    padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    overflow-y: auto; background: #0d2034; box-shadow: 8px 0 30px rgba(0, 0, 0, 0.45);
+    transform: translateX(-105%); visibility: hidden; transition: transform 0.2s ease, visibility 0s 0.2s;
+  }
+  .menu-open .fire-head { transform: none; visibility: visible; transition: transform 0.2s ease; }
+  .dash-page .menu-shade:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(4, 10, 18, 0.55); }
+  .dash-page .menu-top { display: flex; justify-content: space-between; gap: 8px; }
+  .dash-page .dash-main h1 { display: block; font-size: 1.8rem; margin: 0; }
+  .dash-page .levels { flex-direction: column; flex-wrap: nowrap; overflow: visible; margin: 0; padding: 0; gap: 8px; }
+  .dash-page .level-btn {
+    flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px;
+    padding: 10px 14px; border-radius: 14px; text-align: left; white-space: normal;
+  }
+  .dash-page .level-num { font-size: 1rem; overflow: visible; }
+  .dash-page .level-stars { flex: none; font-size: 0.9rem; }
+  /* Sideways phones are short: a compact start card, and a HUD that keeps to one line */
+  .dash-page .dash-hud { gap: 4px; }
+  .dash-page .hud-pill { padding: 3px 8px; gap: 4px; font-size: 0.6875rem; white-space: nowrap; }
+  .dash-page .hud-pill strong { font-size: 0.875rem; }
+  .dash-page .hud-pause { width: 30px; height: 30px; flex: none; }
+  .dash-page .overlay-elf, .dash-page .overlay-dodge { display: none; }
+  .dash-page #startPanel .overlay-card { margin-top: 0; }
+}
+/* Upright: a square game in the middle, with the score above it and room for your thumbs below */
+@media (pointer: coarse) and (max-width: 999px) and (orientation: portrait) {
+  .dash-page .dash-stage canvas { height: auto; max-height: 100%; aspect-ratio: 1 / 1; }
+}
+@media (prefers-reduced-motion: reduce) { .dash-page .fire-head { transition: none !important; } }
+/* Narrow phones upright: just the numbers in the score bar, so the buttons fit */
+@media (pointer: coarse) and (max-width: 420px) { .dash-page .dash-hud .hud-pill > span { display: none; } }

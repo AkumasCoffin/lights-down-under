@@ -1,6 +1,6 @@
 // Summer Christmas Dash: an elf in boardies runs across hot Aussie rooftops to get the bulbs back to Santa.
 // A platformer: run either way, jump, bump your head on presents and crackers, stomp possums, and dash.
-import { setUpPage, readBest, saveBest, REDUCED } from './games-common.js';
+import { setUpPage, readBest, saveBest, REDUCED, phoneMenu } from './games-common.js';
 import { loadSounds, play, music, soundButtons } from './game-audio.js';
 
 // ---------- Sounds (public/sounds/dash, made by scripts/make-sounds.js) ----------
@@ -259,7 +259,7 @@ function build(def) {
 let W = 640;
 let scale = 1;
 function resize() {
-  const r = stage.getBoundingClientRect();
+  const r = canvas.getBoundingClientRect(); // on phones the game can sit inside a bigger stage
   const dpr = Math.min(devicePixelRatio || 1, 2);
   canvas.width = Math.round(r.width * dpr);
   canvas.height = Math.round(r.height * dpr);
@@ -526,6 +526,9 @@ $('resumeBtn').addEventListener('click', resume);
 $('restartBtn').addEventListener('click', () => { setUp(level); start(); });
 
 const unlocked = (i) => DEV || i === 0 || i in best || (best[i - 1]?.stars || 0) > 0;
+// Phones: the game fills the screen, and the levels are in a menu
+phoneMenu({ onOpen: () => { if (state === 'running') pause(); } });
+
 function renderLevels() {
   $('levels').replaceChildren(...LEVELS.map((lv, i) => {
     const b = document.createElement('button');

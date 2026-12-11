@@ -270,3 +270,80 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   .street-levels .level-btn { flex: none; scroll-snap-align: center; white-space: nowrap; padding: 6px 10px; }
   .street-levels .level-num { font-size: 0.92rem; line-height: 1.1; }
 }
+
+/* ---------- Phones on their side: the street fills the screen ----------
+   A slim bar on top (menu, street, switch on), the houses sized to fit the height, and the tray in one row. */
+.menu-only, .menu-shade { display: none; }
+.hud-menu { place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; }
+.hud-menu svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  .street-page { overflow: hidden; overscroll-behavior: none; }
+  .street-page .page-top, .street-page .snow, .street-how { display: none; }
+  .street-main {
+    --bar: 50px; --tray: 74px; --tag: 44px; --meta: 20px; --road: 26px;
+    position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; width: auto; max-width: none; margin: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: #0b1a2a;
+  }
+  .street-main > * { grid-column: auto; }
+  .street-hud {
+    flex: none; height: var(--bar); display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 8px; border-radius: 0;
+  }
+  .street-hud .hud-menu { display: grid; flex: none; }
+  .hud-name { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+  .hud-name h2 { flex: none; font-size: 1rem; }
+  .hud-name p { min-height: 0; margin: 0; font-size: 0.75rem; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .hud-go { flex: none; padding: 8px 14px; font-size: 0.875rem; }
+
+  .street-scene { flex: 1; min-height: 0; border: 0; border-radius: 0; overflow-y: hidden; }
+  .street-row { justify-content: safe center; padding: 6px 8px 0; gap: 2px; }
+  /* Each block is as wide as fits its height (the lot drawing is 4:3) */
+  .house { flex: 0 0 calc((100dvh - env(safe-area-inset-top) - var(--bar) - var(--tray) - var(--tag) - var(--meta) - var(--road) - 18px) * 4 / 3); min-width: 0; max-width: none; gap: 2px; }
+  .house-tag { min-height: var(--tag); max-height: var(--tag); padding: 4px 8px 4px 12px; font-size: 0.6875rem; line-height: 1.2; overflow: hidden; }
+  .house-tag strong { font-size: 0.75rem; }
+  .house-tag span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .house-meta { height: var(--meta); padding: 0 4px; font-size: 0.6875rem; }
+  .fuse-bar { width: 40px; height: 6px; }
+  .fuse-label { display: none; }
+  .house-card { min-height: var(--tag); padding: 4px 8px; font-size: 0.6875rem; }
+  .house-card strong { font-size: 1.2rem; }
+  .street-road { height: var(--road); border-top-width: 3px; }
+  .street-road::after { top: 10px; border-top-width: 2px; }
+  .judges-ute { top: -14px; transform-origin: left bottom; scale: 0.7; }
+
+  .street-tray { flex: none; height: calc(var(--tray) + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 8px env(safe-area-inset-bottom); border-radius: 0; }
+  .tray-head { flex: none; flex-direction: column; align-items: stretch; gap: 4px; margin: 0; }
+  .tray-head h3 { display: none; }
+  .tray-count { font-size: 0.75rem; text-align: center; }
+  .tray-reset { margin: 0; padding: 5px 8px; font-size: 0.6875rem; }
+  .tray-items { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; max-height: none; scrollbar-width: none; }
+  .tray-items::-webkit-scrollbar { display: none; }
+  .tray-chip { flex: none; }
+
+  /* The judges' results come up down the right, with the lit-up street still in view beside them */
+  .street-results {
+    position: fixed; top: calc(var(--bar) + env(safe-area-inset-top)); right: 0; bottom: 0; z-index: 10; width: min(300px, 42vw);
+    overflow-y: auto; margin: 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
+    border-radius: 16px 0 0 0; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.45);
+  }
+  .street-results p { font-size: 0.8125rem; }
+  .street-results h2 { font-size: 1.15rem; margin: 2px 0 4px; }
+  .results-stars { font-size: 1.6rem; }
+  .results-list { font-size: 0.8125rem; }
+
+  /* The streets slide in from the left */
+  .street-head {
+    position: fixed; inset: 0 auto 0 0; z-index: 20; width: min(320px, 86vw); margin: 0;
+    display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: start; gap: 14px;
+    padding: calc(12px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    overflow-y: auto; background: #0d2034; box-shadow: 8px 0 30px rgba(0, 0, 0, 0.45);
+    transform: translateX(-105%); visibility: hidden; transition: transform 0.2s ease, visibility 0s 0.2s;
+  }
+  .menu-open .street-head { transform: none; visibility: visible; transition: transform 0.2s ease; }
+  .street-page .menu-shade:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(4, 10, 18, 0.55); }
+  .street-page .menu-top { display: flex; justify-content: space-between; gap: 8px; }
+  .street-head h1 { font-size: 1.6rem; }
+  .street-levels { flex-direction: column; overflow: visible; margin: 0; padding: 0; gap: 6px; }
+  .street-levels .level-btn { flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 8px 14px; border-radius: 12px; text-align: left; white-space: normal; }
+  .street-levels .level-num { font-size: 0.95rem; }
+}
+@media (prefers-reduced-motion: reduce) { .street-head { transition: none !important; } }

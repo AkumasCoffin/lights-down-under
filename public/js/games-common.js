@@ -60,3 +60,26 @@ export function saveBest(key, value) {
   // The leaderboard (player.js) listens for this, to send new bests up if you've joined
   dispatchEvent(new CustomEvent('ldu-scores-saved', { detail: { key } }));
 }
+
+/**
+ * Phones: the game fills the screen and the levels live in a slide-in menu (#menuBtn opens it;
+ * #menuClose, the shade, Esc or picking a level closes it). `onOpen` pauses a run.
+ */
+export function phoneMenu({ onOpen }) {
+  const $ = (id) => document.getElementById(id);
+  const btn = $('menuBtn');
+  if (!btn) return;
+  const isOpen = () => document.body.classList.contains('menu-open');
+  const setMenu = (open) => {
+    document.body.classList.toggle('menu-open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    $('menuShade').hidden = !open;
+    if (open) { onOpen(); $('menuClose').focus(); } else btn.focus();
+  };
+  btn.addEventListener('click', () => setMenu(true));
+  $('menuClose').addEventListener('click', () => setMenu(false));
+  $('menuShade').addEventListener('click', () => setMenu(false));
+  document.querySelector('.levels, .street-levels')?.addEventListener('click', (e) => { if (isOpen() && e.target.closest('.level-btn')) setMenu(false); });
+  // Before the game's own keys, so Esc only closes the menu
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && isOpen()) { e.stopImmediatePropagation(); setMenu(false); } }, true);
+}

@@ -2,7 +2,7 @@
 // house's fuse, then switch on for the judges. Each house is drawn isometric, on its own block: you see
 // the roof, the front and one side, the front yard, the path and the driveway.
 import { h } from './dom.js';
-import { setUpPage, readBest, saveBest, REDUCED } from './games-common.js';
+import { setUpPage, readBest, saveBest, REDUCED, phoneMenu } from './games-common.js';
 import { mountFinishNudge } from './player.js';
 import {
   SPOTS, SPOT_IDS, STYLES, ITEMS, REQUESTS, STREETS, powerOf, scoreHouse, streetScore, bestPossible, starsFor,
@@ -882,3 +882,6 @@ function showResults(results) {
 // Start on the first street not yet given three stars.
 const firstOpen = STREETS.findIndex((_, i) => unlocked(i) && (bestStars[i] || 0) < 3);
 loadLevel(firstOpen === -1 ? 0 : firstOpen);
+
+// Phones on their side: the street fills the screen, and the streets are in a menu
+phoneMenu({ onOpen: () => {} });
