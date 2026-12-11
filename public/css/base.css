@@ -198,3 +198,38 @@ textarea.input { min-height: 96px; resize: vertical; }
   .discord-btn { padding: 0 10px; }
   .discord-btn .near-me-label { display: none; }
 }
+
+/* "More info" text with light formatting (bold, italics, links, lists) */
+.desc.md { white-space: normal; }
+.desc.md > * { margin: 0 0 0.7em; }
+.desc.md > :last-child { margin-bottom: 0; }
+.desc.md ul, .desc.md ol { padding-left: 1.3em; }
+.desc.md li + li { margin-top: 0.2em; }
+.desc.md a { color: var(--amber); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.desc.md a:hover { color: #ffc469; }
+.desc.md strong { color: var(--ink); font-weight: 750; }
+
+/* The Donate button on a display that collects for charity: a wrapped present of a button */
+.donate { margin: 18px 0 4px; }
+.donate-btn {
+  position: relative; display: flex; align-items: center; gap: 12px;
+  min-height: 64px; padding: 10px 16px 10px 12px; border-radius: 16px;
+  background:
+    linear-gradient(90deg, transparent 58px, rgba(255, 242, 207, 0.9) 58px 64px, transparent 64px),
+    linear-gradient(135deg, #d8343e, #a81f2b);
+  color: #fff; text-decoration: none;
+  box-shadow: 0 8px 22px rgba(168, 31, 43, 0.35), inset 0 -4px 0 rgba(0, 0, 0, 0.15);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.donate-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(168, 31, 43, 0.45), inset 0 -4px 0 rgba(0, 0, 0, 0.15); color: #fff; }
+.donate-btn:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+.donate-heart { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: rgba(255, 255, 255, 0.16); }
+.donate-heart svg { width: 22px; height: 22px; color: #fff; }
+.donate-btn:hover .donate-heart svg { animation: donate-beat 0.7s ease-in-out; }
+.donate-text { display: grid; gap: 1px; min-width: 0; flex: 1; padding-left: 14px; }
+.donate-text strong { font-size: 1.0625rem; font-weight: 750; }
+.donate-text small { font-size: 0.8125rem; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.donate-go svg { width: 18px; height: 18px; flex: none; opacity: 0.85; }
+.donate-note { margin: 8px 2px 0; color: var(--ink-3); font-size: 0.8125rem; }
+@keyframes donate-beat { 30% { transform: scale(1.2); } 60% { transform: scale(0.95); } }
+@media (prefers-reduced-motion: reduce) { .donate-btn { transition: none; } .donate-btn:hover { transform: none; } .donate-btn:hover .donate-heart svg { animation: none; } }

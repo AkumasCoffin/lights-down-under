@@ -1,5 +1,6 @@
 import { h, api, icon, svg } from './dom.js';
 import * as art from './santa-art.js';
+import { mdBlock, safeUrl } from './md.js';
 import { mountFestoon, bulbMarkup, colorFor } from './lights.js';
 import { photoEl } from './photo.js';
 import { detailSections, liveStatus, addressText, areaPath } from './details.js';
@@ -471,7 +472,7 @@ function openDetail(id, { fly = true } = {}) {
       h('button', { class: 'btn', type: 'button', onclick: () => share(d) }, icon('share'), 'Share')),
     trailToggle(`d${d.id}`),
     detailSections(d, state.config.form),
-    d.description ? h('section', { class: 'detail-block' }, h('h3', null, 'More info'), h('p', { class: 'desc' }, d.description)) : null,
+    d.description ? h('section', { class: 'detail-block' }, h('h3', null, 'More info'), mdBlock(d.description)) : null,
     d.suburb && d.state ? h('p', { class: 'area-link' },
       h('a', { href: areaPath(d.state, d.suburb) }, `More Christmas lights in ${d.suburb}`)) : null,
     reportBtn,
@@ -1185,6 +1186,9 @@ function openAdd() {
       h('label', { class: 'chip' }, h('input', { type: 'checkbox', name: 'features', value: v }), h('span', null, label))));
   const radioFreq = input('radioFreq', { maxlength: 12, inputmode: 'decimal', placeholder: 'e.g. 88.1' });
   const radioField = field('Radio frequency (FM)', radioFreq, { hint: 'If the music plays on a radio transmitter, so visitors can tune in from the car', optional: true });
+  const donationUrl = input('donationUrl', { type: 'url', maxlength: 300, inputmode: 'url', placeholder: 'https://', autocomplete: 'url' });
+  const donationField = field('Donation link', donationUrl, { hint: 'The charity’s page where visitors can give. It shows as a Donate button.', optional: true });
+  donationField.classList.add('donation-field');
   const photoInput = h('input', { type: 'file', name: 'photo', accept: 'image/jpeg,image/png,image/webp,image/*' });
   const drop = h('label', { class: 'file-drop' },
     h('span', { class: 'file-drop-gift' }, svg(art.present('green'))),
@@ -1214,7 +1218,7 @@ function openAdd() {
     { label: 'Parking', icon: 'parking', control: parking },
     { label: 'Years running', icon: 'calendar', control: yearsRunning, owner: true },
     { label: 'Setup time', icon: 'clock', control: setupTime, owner: true },
-    { label: 'Anything else', icon: 'note', control: desc, fieldLabel: 'Anything else visitors should know?' },
+    { label: 'Anything else', icon: 'note', control: desc, fieldLabel: 'Anything else visitors should know?', hint: 'You can use **bold**, *italics*, links, and lines starting with - for a list.' },
   ];
   const extraBoxes = h('div', { class: 'extra-boxes' });
   for (const x of EXTRAS) {
@@ -1243,6 +1247,7 @@ function openAdd() {
     display: h('section', { class: 'step' },
       h('fieldset', { class: 'fieldset' }, h('legend', null, 'Which best describes the display?'), displayType),
       h('fieldset', { class: 'fieldset' }, h('legend', null, 'What will visitors find?', h('em', { class: 'optional' }, ' choose any')), features),
+      donationField,
       radioField,
       h('div', { class: 'field' }, h('span', null, 'Photo'), drop)),
     when: h('section', { class: 'step' },
@@ -1283,10 +1288,12 @@ function openAdd() {
   // ----- Behaviour
   const value = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || '';
   const isOwner = () => value('relationship') === 'owner';
+  const collectsForCharity = () => Boolean(form.querySelector('input[name="features"][value="charity"]')?.checked);
   const wantsRadio = () => value('displayType') === 'light_show' || form.querySelector('input[name="features"][value="music"]')?.checked;
 
   function refreshConditional() {
     radioField.hidden = !wantsRadio();
+    donationField.hidden = !collectsForCharity();
     for (const x of EXTRAS.filter((e) => e.owner)) {
       x.button.hidden = !isOwner();
       if (!isOwner() && !x.field.hidden) setExtra(x, false);
@@ -1302,6 +1309,7 @@ function openAdd() {
       displayType: checked('displayType'),
       features: [...form.querySelectorAll('input[name="features"]:checked')].map((c) => c.value),
       radioFreq: radioField.hidden ? '' : radioFreq.value.trim(),
+      donationUrl: donationField.hidden ? '' : donationUrl.value.trim(),
       startDate: startDate.value, endDate: endDate.value, lightsOn: lightsOn.value, lightsOff: lightsOff.value,
       theme: theme.value.trim(), favouriteDetail: favourite.value.trim(), accessibility: accessibility.value.trim(),
       parking: parking.value.trim(), setupTime: isOwner() ? setupTime.value.trim() : '',
@@ -1317,7 +1325,7 @@ function openAdd() {
       h('h2', { class: 'detail-title' }, title.value.trim() || 'Your display’s name'),
       h('p', { class: 'place' }, place || 'Suburb, state'),
       ...detailSections(d, cfg),
-      desc.value.trim() ? h('section', { class: 'detail-block' }, h('h3', null, 'More info'), h('p', { class: 'desc' }, desc.value.trim())) : null,
+      desc.value.trim() ? h('section', { class: 'detail-block' }, h('h3', null, 'More info'), mdBlock(desc.value.trim())) : null,
     ].filter(Boolean));
   }
   let previewFrame = 0;
@@ -1491,6 +1499,10 @@ function openAdd() {
       if (!value('displayType')) return ['Choose which best describes the display.', displayType.querySelector('input')];
       const f = radioFreq.value.trim().replace(/\s*(fm|mhz)$/i, '');
       if (!radioField.hidden && f && !(Number(f) >= 87.5 && Number(f) <= 108)) return ['Enter an FM frequency between 87.5 and 108, like 88.1.', radioFreq];
+      const link = donationUrl.value.trim().replace(/\s+/g, '');
+      if (!donationField.hidden && link && !safeUrl(/^[a-z][a-z0-9+.-]*:/i.test(link) ? link : `https://${link}`)) {
+        return ['Enter the donation page’s web address, like https://example.org/donate.', donationUrl];
+      }
       if (!photoInput.files[0]) return ['Add a photo of the lights.', photoInput];
     }
     if (id === 'when') {
@@ -1540,7 +1552,7 @@ function openAdd() {
   const FIELD_STEP = {
     title: 'about', relationship: 'about',
     street: 'where', suburb: 'where', state: 'where', postcode: 'where', location: 'where',
-    displayType: 'display', features: 'display', radioFreq: 'display', photo: 'display',
+    displayType: 'display', features: 'display', radioFreq: 'display', donationUrl: 'display', photo: 'display',
     startDate: 'when', endDate: 'when', lightsOn: 'when', lightsOff: 'when',
   };
 
@@ -1572,6 +1584,7 @@ function openAdd() {
       add('displayType', value('displayType'));
       add('features', JSON.stringify([...form.querySelectorAll('input[name="features"]:checked')].map((c) => c.value)));
       add('radioFreq', radioField.hidden ? '' : radioFreq.value);
+      add('donationUrl', donationField.hidden ? '' : donationUrl.value);
       add('startDate', startDate.value);
       add('endDate', endDate.value);
       add('lightsOn', lightsOn.value);

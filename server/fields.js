@@ -81,6 +81,22 @@ export function parseRadio(raw) {
 }
 
 /**
+ * A donation page link. "www.example.org/give" gets https:// added; anything that isn't an
+ * http(s) web address is refused.
+ */
+export function parseDonationUrl(raw) {
+  let s = cleanText(raw, 300).replace(/\s+/g, '');
+  if (!s) return null;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = `https://${s}`;
+  let url;
+  try { url = new URL(s); } catch { url = null; }
+  if (!url || !['http:', 'https:'].includes(url.protocol) || !url.hostname.includes('.') || url.username || url.password) {
+    throw new FieldError('donationUrl', 'Enter the donation page’s web address, like https://example.org/donate.');
+  }
+  return url.href;
+}
+
+/**
  * Validates a submission's details (everything except title, location and photo).
  * Returns column values ready for the database, or throws FieldError.
  */
@@ -105,6 +121,8 @@ export function parseDetails(f) {
 
   const features = parseFeatures(f.features);
   const radioFreq = parseRadio(f.radioFreq);
+  // The link only means something while the display says it collects for charity.
+  const donationUrl = features.includes('charity') ? parseDonationUrl(f.donationUrl) : null;
 
   const startDate = cleanText(f.startDate, 10) || null;
   const endDate = cleanText(f.endDate, 10) || null;
@@ -135,6 +153,7 @@ export function parseDetails(f) {
     display_type: displayType,
     features: JSON.stringify(features),
     radio_freq: radioFreq,
+    donation_url: donationUrl,
     start_date: startDate,
     end_date: endDate,
     lights_on: lightsOn,
@@ -159,6 +178,7 @@ export function detailsFromRow(row) {
     displayType: row.display_type,
     features,
     radioFreq: row.radio_freq,
+    donationUrl: row.donation_url,
     startDate: row.start_date,
     endDate: row.end_date,
     lightsOn: row.lights_on,

@@ -1,5 +1,6 @@
 // Formatting a display's details for people: hours, dates, "on now", features, extras.
-import { h } from './dom.js';
+import { h, icon } from './dom.js';
+import { safeUrl } from './md.js';
 
 export { formatTime, formatDate, hoursText, datesText, liveStatus, addressText, slugify, areaPath } from './format.js';
 import { hoursText, datesText } from './format.js';
@@ -32,6 +33,21 @@ export function detailSections(d, form) {
       d.features?.length ? h('ul', { class: 'feature-list' }, d.features.map((f) =>
         h('li', null, f === 'music' && d.radioFreq ? `Music on ${d.radioFreq} FM` : features[f] || f))) : null,
       radio && !d.features?.includes('music') ? h('p', { class: 'radio' }, radio) : null));
+  }
+
+  // Collecting for charity, with somewhere to give: a big, friendly button.
+  const donate = d.features?.includes('charity') && d.donationUrl ? safeUrl(d.donationUrl) : null;
+  if (donate) {
+    let site = '';
+    try { site = new URL(donate).hostname.replace(/^www\./, ''); } catch { /* shown without it */ }
+    out.push(h('section', { class: 'donate' },
+      h('a', { class: 'donate-btn', href: donate, target: '_blank', rel: 'noopener nofollow ugc' },
+        h('span', { class: 'donate-heart' }, icon('heart')),
+        h('span', { class: 'donate-text' },
+          h('strong', null, 'Donate to their charity'),
+          h('small', null, site ? `Opens ${site}` : 'Opens the donation page')),
+        h('span', { class: 'donate-go' }, icon('external'))),
+      h('p', { class: 'donate-note' }, 'The link was added with this display. Lights Down Under doesn’t take or handle donations.')));
   }
 
   const extras = [

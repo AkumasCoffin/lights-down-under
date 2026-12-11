@@ -2,6 +2,7 @@ import { h, api } from './dom.js';
 import { mountFestoon } from './lights.js';
 import { photoEl } from './photo.js';
 import { detailSections, addressText } from './details.js';
+import { mdBlock } from './md.js';
 
 mountFestoon(document.getElementById('festoon'));
 
@@ -397,7 +398,7 @@ function reviewCard(d, view) {
   };
 
   const titleEl = h('h3', null, d.title);
-  const descEl = d.description ? h('p', { class: 'desc' }, d.description) : null;
+  const descEl = d.description ? mdBlock(d.description) : null;
   const osm = `https://www.openstreetmap.org/?mlat=${d.lat}&mlon=${d.lng}#map=19/${d.lat}/${d.lng}`;
   const body = h('div', { class: 'review-body' },
     titleEl,

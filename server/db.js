@@ -154,6 +154,10 @@ const migrations = [
     UNIQUE (season, key)
   );
   `,
+  // 6: a donation link for displays that collect for charity
+  `
+  ALTER TABLE displays ADD COLUMN donation_url TEXT;   -- 'https://…', only kept with the 'charity' feature
+  `,
 ];
 
 const { user_version: version } = db.prepare('PRAGMA user_version').get();

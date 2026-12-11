@@ -101,6 +101,12 @@ function render(form, maxUploadMb, d, emailEnabled) {
   const features = h('div', { class: 'chips' }, Object.entries(form.features).map(([v, label]) =>
     h('label', { class: 'chip' }, h('input', { type: 'checkbox', name: 'features', value: v, checked: d.features?.includes(v) }), h('span', null, label))));
   const radioFreq = input('radioFreq', { maxlength: 12, inputmode: 'decimal', value: d.radioFreq || '', placeholder: 'e.g. 88.1' });
+  const donationUrl = input('donationUrl', { type: 'url', maxlength: 300, inputmode: 'url', value: d.donationUrl || '', placeholder: 'https://' });
+  const donationField = field('Donation link', donationUrl, { optional: true, hint: 'The charity’s page where visitors can give. It shows as a Donate button.' });
+  const charityBox = features.querySelector('input[value="charity"]');
+  const showDonation = () => { donationField.hidden = !charityBox?.checked; };
+  features.addEventListener('change', showDonation);
+  showDonation();
 
   const photoInput = h('input', { type: 'file', name: 'photo', accept: 'image/jpeg,image/png,image/webp,image/*' });
   const drop = h('label', { class: 'file-drop' },
@@ -144,6 +150,7 @@ function render(form, maxUploadMb, d, emailEnabled) {
     section('The display',
       h('fieldset', { class: 'fieldset' }, h('legend', null, 'Which best describes it?'), types),
       h('fieldset', { class: 'fieldset' }, h('legend', null, 'What will visitors find?'), features),
+      donationField,
       field('Radio frequency (FM)', radioFreq, { optional: true, hint: 'If the music plays on a radio transmitter' })),
     section('Photo',
       d.photo ? photoEl(d.photo, 'preview', { alt: 'Current photo' }) : null,
@@ -159,7 +166,7 @@ function render(form, maxUploadMb, d, emailEnabled) {
       isOwner ? h('div', { class: 'field-row' },
         field('Years running', extras.yearsRunning, { optional: true }),
         field('Setup time', extras.setupTime, { optional: true })) : null,
-      field('Anything else visitors should know?', description, { optional: true })),
+      field('Anything else visitors should know?', description, { optional: true, hint: 'You can use **bold**, *italics*, links, and lines starting with - for a list.' })),
     notice,
     h('div', { class: 'form-actions edit-actions' }, saveBtn));
 
@@ -180,6 +187,7 @@ function render(form, maxUploadMb, d, emailEnabled) {
       add('displayType', formEl.querySelector('input[name="displayType"]:checked')?.value || '');
       add('features', JSON.stringify([...formEl.querySelectorAll('input[name="features"]:checked')].map((c) => c.value)));
       add('radioFreq', radioFreq.value);
+      add('donationUrl', donationField.hidden ? '' : donationUrl.value);
       add('startDate', startDate.value);
       add('endDate', endDate.value);
       add('lightsOn', lightsOn.value);
