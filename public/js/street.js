@@ -228,7 +228,8 @@ const bestFor = (i) => { if (!bestCache.has(i)) bestCache.set(i, bestPossible(ST
 const street = () => STREETS[level];
 const spent = () => decor.reduce((n, d) => n + costOf(d), 0);
 const budgetLeft = () => street().budget - spent();
-const unlocked = (i) => i === 0 || (bestStars[i - 1] || 0) > 0;
+// Open once the street before has a star, and always once you've played it yourself.
+const unlocked = (i) => i === 0 || i in bestStars || (bestStars[i - 1] || 0) > 0;
 
 function renderLevels() {
   $('levels').replaceChildren(...STREETS.map((s, i) => {
@@ -420,7 +421,8 @@ function showResults(results) {
   const best = bestFor(level);
   const stars = starsFor(score, best);
   const before = bestStars[level] || 0;
-  if (stars > before) { bestStars[level] = stars; saveBest('street-stars', bestStars); }
+  // Saved even with no stars, so a street you've played stays open to replay.
+  if (stars > before || !(level in bestStars)) { bestStars[level] = Math.max(stars, before); saveBest('street-stars', bestStars); }
   renderLevels();
   const next = level + 1 < STREETS.length && unlocked(level + 1);
   const again = h('button', { type: 'button', class: 'btn' }, 'Change the decorations');

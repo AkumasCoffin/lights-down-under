@@ -633,7 +633,7 @@ test('the Santa Tracker is served at /santa, and /santa/ redirects there', async
 });
 
 test('the games are served under /games, and the old /game address sends visitors there', async () => {
-  for (const [url, title] of [['/games', /Christmas games/], ['/games/street', /Light Up the Street/], ['/games/dash', /Summer Christmas Dash/]]) {
+  for (const [url, title] of [['/games', /Christmas games/], ['/games/street', /Light Up the Street/], ['/games/dash', /Summer Christmas Dash/], ['/games/firetruck', /Fire Truck Run/]]) {
     const page = await app.inject({ url });
     assert.equal(page.statusCode, 200, url);
     assert.match(page.body, title);

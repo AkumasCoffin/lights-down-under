@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Santa’s Fire Truck Run · Lights Down Under</title>
+  <meta name="description" content="Ride the back of the fire truck with Santa and throw lollies to the kids lining the street. Three Aussie towns to get through.">
+  <meta property="og:title" content="Santa’s Fire Truck Run · Lights Down Under">
+  <meta property="og:description" content="Ride the fire truck with Santa and throw lollies to the kids lining the street.">
+  <meta name="theme-color" content="#0b1a2a">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/vendor/fonts/files/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/vendor/fonts/standard.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/christmas-art.css">
+  <link rel="stylesheet" href="/css/games.css">
+  <link rel="stylesheet" href="/css/dash.css">
+  <link rel="stylesheet" href="/css/firetruck.css">
+  <script type="module" src="/js/firetruck.js"></script>
+  <script defer src="https://analytics.forcequit.xyz/script.js" data-website-id="cebbd333-f5be-4e92-a5e3-5ddc4212beb7" data-domains="ldu.forcequit.xyz"></script>
+</head>
+<body class="page games-page dash-page fire-page">
+  <canvas class="snow" id="snow" aria-hidden="true"></canvas>
+  <header class="page-top">
+    <div class="brand">
+      <a class="wordmark" href="/">Lights Down Under</a>
+      <span class="maker"><span class="maker-dash">- </span>Forcequit</span>
+    </div>
+    <a class="btn" href="/games">All games</a>
+    <div class="festoon" id="festoon" aria-hidden="true"></div>
+  </header>
+
+  <main class="dash-main" id="main">
+    <div class="fire-head">
+      <h1>Santa’s Fire Truck Run</h1>
+      <nav class="levels" id="towns" aria-label="Towns"></nav>
+    </div>
+
+    <div class="dash-stage fire-stage" id="stage">
+      <canvas id="game" aria-label="Santa’s Fire Truck Run. Tap or click a kid to throw lollies to them." role="img"></canvas>
+      <div class="dash-hud" aria-hidden="true">
+        <span class="hud-pill"><span>Score</span><strong id="score">0</strong></span>
+        <span class="hud-pill"><span>Streak</span><strong id="streak">×1</strong></span>
+        <span class="hud-pill"><span>Lollies</span><strong id="bags">0</strong></span>
+        <span class="hud-pill hud-best"><span>Kids</span><strong id="served">0</strong></span>
+        <button class="hud-pause" id="pauseBtn" type="button" aria-label="Pause">II</button>
+      </div>
+      <button class="throw-btn" id="throwBtn" type="button" hidden>Throw</button>
+
+      <div class="dash-overlay" id="startPanel">
+        <div class="overlay-card">
+          <h2 id="startTitle">Dusty Creek</h2>
+          <p id="startBlurb"></p>
+          <ul class="overlay-keys">
+            <li class="key-only"><strong>Throw:</strong> point at a kid, hold the mouse button (or Space) to charge, and let go in the green.</li>
+            <li class="touch-only"><strong>Throw:</strong> touch to aim, then hold <strong>Throw</strong> to charge and let go in the green.</li>
+            <li><strong>Too soft</strong> and it falls short. <strong>Too hard</strong> knocks the kid flat, and costs you.</li>
+            <li><strong>Catches in a row</strong> build your streak. Kids with signs are worth double.</li>
+          </ul>
+          <p class="overlay-dodge">Lollies are limited, so make each throw count. Get lollies to 6 in 10 kids for a star.</p>
+          <button class="btn btn-primary" id="startBtn" type="button">Start the run</button>
+        </div>
+      </div>
+
+      <div class="dash-overlay" id="overPanel" hidden>
+        <div class="overlay-card" aria-live="polite">
+          <div class="over-stars" id="overStars"></div>
+          <h2 id="overTitle"></h2>
+          <p id="overDetail"></p>
+          <p class="over-best" id="overBest"></p>
+          <div class="overlay-actions">
+            <button class="btn btn-primary" id="nextBtn" type="button" hidden>Next town</button>
+            <button class="btn" id="againBtn" type="button">Go again</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-overlay" id="pausePanel" hidden>
+        <div class="overlay-card">
+          <h2>Paused</h2>
+          <button class="btn btn-primary" id="resumeBtn" type="button">Keep going</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
