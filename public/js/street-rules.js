@@ -1,61 +1,109 @@
 // Light Up the Street: the streets, the decorations, what each owner asks for, and how the judges score.
-// No drawing here, so the tests (and the "best possible" score) can use it as is.
+// No drawing here, so the tests (and the elves' best score) can use it as is.
 
 /** The spots on a house that can be decorated, and what can go in each. */
-export const SLOTS = {
-  roof: { name: 'Roofline', items: ['string', 'icicles', 'chase'] },
+export const SPOTS = {
+  roofline: { name: 'Roofline', items: ['string', 'chase'] },
+  eaves: { name: 'Gutter', items: ['icicles', 'garland'] },
+  roof: { name: 'Roof', items: ['net', 'sleigh', 'sign'] },
   peak: { name: 'Top of the roof', items: ['star', 'roofSanta'] },
+  chimney: { name: 'Chimney', items: ['chimney'] },
   windows: { name: 'Windows', items: ['string', 'candles'] },
-  fence: { name: 'Front fence', items: ['string', 'wreaths'] },
-  yardL: { name: 'Front yard, left', items: ['santa', 'reindeer', 'roos', 'flamingo', 'canes', 'tree'] },
-  yardR: { name: 'Front yard, right', items: ['santa', 'reindeer', 'roos', 'flamingo', 'canes', 'tree'] },
+  door: { name: 'Front door', items: ['doorWreath', 'garland'] },
+  wall: { name: 'Side wall', items: ['projector'] },
+  fence: { name: 'Front fence', items: ['string', 'wreaths', 'garland'] },
+  yardL: { name: 'Front yard, left', items: ['santa', 'reindeer', 'roos', 'flamingo', 'tree', 'snowman', 'nativity', 'presents', 'barbie', 'croc', 'hoist'] },
+  yardR: { name: 'Front yard, right', items: ['santa', 'reindeer', 'roos', 'flamingo', 'tree', 'snowman', 'nativity', 'presents', 'barbie', 'croc', 'hoist'] },
+  path: { name: 'Front path', items: ['pathLights', 'canes'] },
+  letterbox: { name: 'Letterbox', items: ['letterbox'] },
+  driveway: { name: 'Driveway', items: ['ute', 'presents'] },
+  palm: { name: 'Palm tree', items: ['palm'] },
 };
-export const SLOT_IDS = Object.keys(SLOTS);
+export const SPOT_IDS = Object.keys(SPOTS);
 
-/** Decorations: price, and how much of the house's power they draw. */
+/**
+ * The houses' styles, and which spots each has (no chimney on a Queenslander, a beach shack or a
+ * two-storey, and only the shack has a palm out the front).
+ */
+const ALL_BUT = (...not) => SPOT_IDS.filter((s) => !not.includes(s));
+export const STYLES = {
+  cottage: { name: 'Weatherboard cottage', spots: ALL_BUT('palm') },
+  brick: { name: 'Brick veneer', spots: ALL_BUT('palm') },
+  queenslander: { name: 'Queenslander', spots: ALL_BUT('palm', 'chimney') },
+  shack: { name: 'Beach shack', spots: ALL_BUT('chimney') },
+  twostorey: { name: 'Two-storey', spots: ALL_BUT('palm', 'chimney') },
+};
+
+/**
+ * Decorations: how much of the house's power they draw, their colour (for the colour requests),
+ * and tags: aussie, blowup.
+ */
 export const ITEMS = {
-  string: { name: 'String lights', cost: 30, power: 2 },
-  icicles: { name: 'Icicle lights', cost: 40, power: 3, colour: 'white' },
-  chase: { name: 'Chasing rainbow lights', cost: 45, power: 3, colour: 'multi' },
-  star: { name: 'Big gold star', cost: 25, power: 2, colour: 'gold' },
-  roofSanta: { name: 'Santa on the roof', cost: 40, power: 3, colour: 'red' },
-  candles: { name: 'Window candles', cost: 20, power: 1, colour: 'warm' },
-  wreaths: { name: 'Light-up wreaths', cost: 25, power: 1, colour: 'green' },
-  santa: { name: 'Blow-up Santa', cost: 60, power: 4, colour: 'red' },
-  reindeer: { name: 'Light-up reindeer', cost: 45, power: 3, colour: 'warm' },
-  roos: { name: 'Light-up kangaroos', cost: 50, power: 3, colour: 'white' },
-  flamingo: { name: 'Blow-up flamingo in a Santa hat', cost: 30, power: 2, colour: 'pink' },
-  canes: { name: 'Candy cane path', cost: 20, power: 1, colour: 'red' },
-  tree: { name: 'Lit-up tree', cost: 35, power: 3, colour: 'multi' },
+  string: { name: 'String lights', power: 2 },
+  chase: { name: 'Chasing rainbow lights', power: 3, colour: 'multi' },
+  icicles: { name: 'Icicle lights', power: 3, colour: 'white' },
+  garland: { name: 'Lit-up garland', power: 1, colour: 'green' },
+  net: { name: 'Net lights over the roof', power: 4, colour: 'white' },
+  sleigh: { name: 'Santa’s sleigh and reindeer', power: 4, colour: 'red' },
+  sign: { name: '“Merry Xmas” sign', power: 3, colour: 'red' },
+  star: { name: 'Big gold star', power: 2, colour: 'gold' },
+  roofSanta: { name: 'Blow-up Santa on the roof', power: 3, colour: 'red', blowup: true },
+  chimney: { name: 'Chimney lights', power: 1, colour: 'warm' },
+  candles: { name: 'Window candles', power: 1, colour: 'warm' },
+  doorWreath: { name: 'Door wreath', power: 1, colour: 'green' },
+  projector: { name: 'Snowflake projector', power: 2, colour: 'white' },
+  wreaths: { name: 'Light-up wreaths', power: 1, colour: 'green' },
+  santa: { name: 'Blow-up Santa', power: 4, colour: 'red', blowup: true },
+  reindeer: { name: 'Light-up reindeer', power: 3, colour: 'warm' },
+  roos: { name: 'Light-up kangaroos', power: 3, colour: 'white', aussie: true },
+  flamingo: { name: 'Blow-up flamingo in a Santa hat', power: 2, colour: 'pink', blowup: true },
+  tree: { name: 'Lit-up tree', power: 3, colour: 'multi' },
+  snowman: { name: 'Blow-up snowman', power: 3, colour: 'white', blowup: true },
+  nativity: { name: 'Nativity scene', power: 2, colour: 'warm' },
+  presents: { name: 'Light-up presents', power: 1, colour: 'multi' },
+  barbie: { name: 'Santa at the barbie', power: 3, colour: 'red', aussie: true },
+  croc: { name: 'Blow-up croc in a Santa hat', power: 3, colour: 'green', blowup: true, aussie: true },
+  hoist: { name: 'Hills Hoist Christmas tree', power: 3, colour: 'multi', aussie: true },
+  pathLights: { name: 'Path lights', power: 1, colour: 'warm' },
+  canes: { name: 'Candy cane path', power: 1, colour: 'red' },
+  letterbox: { name: 'Wrapped letterbox', power: 1, colour: 'red' },
+  ute: { name: 'Ute covered in lights', power: 4, colour: 'multi', aussie: true },
+  palm: { name: 'Palm tree wrapped in lights', power: 2, colour: 'warm', aussie: true },
 };
 
 /** Colours for string lights. */
 export const COLOURS = { multi: 'Multicolour', warm: 'Warm white', blue: 'Icy blue', redgreen: 'Red and green' };
 
-/** A decoration in a slot: { item, colour? }. Its colour, for the colour requests. */
+/** A decoration: { item, colour? }. Its colour, for the colour requests. */
 export const colourOf = (d) => (d.item === 'string' ? d.colour : ITEMS[d.item].colour);
+/** One key per kind of decoration in the tray (string lights by colour). */
+export const keyOf = (d) => (d.item === 'string' ? `string.${d.colour}` : d.item);
+export const fromKey = (k) => (k.startsWith('string.') ? { item: 'string', colour: k.slice(7) } : { item: k });
+export const nameOf = (d) => (d.item === 'string' ? `${COLOURS[d.colour]} string lights` : ITEMS[d.item].name);
 
-export const powerOf = (decor) => Object.values(decor).reduce((n, d) => n + (d ? ITEMS[d.item].power : 0), 0);
-export const costOf = (decor) => Object.values(decor).reduce((n, d) => n + (d ? ITEMS[d.item].cost : 0), 0);
 const placed = (decor) => Object.values(decor).filter(Boolean);
+export const powerOf = (decor) => placed(decor).reduce((n, d) => n + ITEMS[d.item].power, 0);
+const has = (decor, ...items) => placed(decor).some((d) => items.includes(d.item));
+
+/** How many decorations light a house right up; the judges give the full 50 for this many. */
+export const FULL = 6;
 
 /**
  * What owners ask for. `check` says whether a house's decorations give them it; `allows` (for the
- * colour requests) says whether one decoration fits, so the picker can say so before you choose.
+ * colour requests) says whether one decoration fits, so the game can say so as you hold it there.
  */
 export const REQUESTS = {
   star: {
     text: () => 'Gotta have something up on top of the roof, mate. Non-negotiable.',
     check: (decor) => Boolean(decor.peak),
-    // (A star or Santa up top both count.)
   },
   kids: {
     text: () => 'The kids want stuff on both sides of the yard, and a Santa or a reindeer, or I’ll never hear the end of it.',
     check: (decor) => Boolean(decor.yardL && decor.yardR) && [decor.yardL, decor.yardR].some((d) => d.item === 'santa' || d.item === 'reindeer'),
   },
   big: {
-    text: () => 'Go nuts. I want every spot lit up like the footy ground.',
-    check: (decor) => placed(decor).length === SLOT_IDS.length,
+    text: () => 'Go nuts. I want nine things lit up, minimum. Like the footy ground.',
+    check: (decor) => placed(decor).length >= 9,
   },
   blueWhite: {
     text: () => 'Blue and white only. Gotta keep it looking cool when it’s 40 degrees out.',
@@ -64,7 +112,7 @@ export const REQUESTS = {
   },
   classy: {
     text: () => 'Nothing tacky, love. Warm white and gold, and no blow-up rubbish on my lawn.',
-    allows: (d) => ['warm', 'white', 'gold'].includes(colourOf(d)),
+    allows: (d) => ['warm', 'white', 'gold'].includes(colourOf(d)) && !ITEMS[d.item].blowup,
     check: (decor) => placed(decor).length > 0 && placed(decor).every((d) => REQUESTS.classy.allows(d)),
   },
   redGreen: {
@@ -77,23 +125,91 @@ export const REQUESTS = {
     text: (fuse) => `Go easy on the power, the last bill nearly killed me. ${REQUESTS.bill.limit(fuse)} power, tops.`,
     check: (decor, fuse) => placed(decor).length > 0 && powerOf(decor) <= REQUESTS.bill.limit(fuse),
   },
+  aussie: {
+    text: () => 'Make it a proper Aussie Christmas. Two Aussie things at least: roos, a Hills Hoist, the ute, a croc, a palm, Santa on the barbie.',
+    check: (decor) => placed(decor).filter((d) => ITEMS[d.item].aussie).length >= 2,
+  },
+  roofShow: {
+    text: () => 'The whole roof, mate. Roofline, gutter and something on the roof itself.',
+    check: (decor) => Boolean(decor.roofline && decor.eaves && decor.roof),
+  },
+  traditional: {
+    text: () => 'A proper old-fashioned Christmas: a tree, a nativity, and a wreath on the front door.',
+    check: (decor) => has(decor, 'tree') && has(decor, 'nativity') && decor.door?.item === 'doorWreath',
+  },
+  welcome: {
+    text: () => 'Light the way in for the visitors and the postie: the path, the letterbox and the front door.',
+    check: (decor) => Boolean(decor.path && decor.letterbox && decor.door),
+  },
 };
 
-/** The streets, easiest first. Each house: an owner, what they ask for, and its fuse. */
+/**
+ * The streets, easiest first. Each house: owner, what they ask for, and the house's style.
+ * `tray`: what you get to decorate the street with (string lights by colour, as string.<colour>).
+ */
 export const STREETS = [
-  { name: 'Practice Lane', budget: 330, fuse: 12, houses: [['Shazza and Bazza', 'star'], ['Davo', 'kids']] },
-  { name: 'Holly Street', budget: 400, fuse: 12, houses: [['Big Kev', 'redGreen'], ['Tracey-Lee and the kids', 'big'], ['Macca', 'blueWhite']] },
-  { name: 'Tinsel Crescent', budget: 350, fuse: 11, houses: [['Aunty Bev', 'classy'], ['Robbo and Kylie', 'kids'], ['Gazza', 'bill']] },
-  { name: 'Reindeer Road', budget: 460, fuse: 10, houses: [['Jase and Kayleen', 'big'], ['Uncle Trev', 'blueWhite'], ['Narelle', 'kids'], ['Stevo', 'redGreen']] },
-  { name: 'Mistletoe Way', budget: 400, fuse: 9, houses: [['Mrs Henderson from number 12', 'classy'], ['Thommo', 'big'], ['Deb and Wayne', 'bill'], ['Muzza', 'kids']] },
+  {
+    name: 'Practice Lane', fuse: 14,
+    houses: [['Shazza and Bazza', 'star', 'cottage'], ['Davo', 'kids', 'brick']],
+    tray: {
+      'string.multi': 2, 'string.warm': 1, icicles: 1, star: 1, santa: 1, reindeer: 1, tree: 1,
+      candles: 1, doorWreath: 1, pathLights: 1, presents: 1, wreaths: 1,
+    },
+  },
+  {
+    name: 'Holly Street', fuse: 14,
+    houses: [['Big Kev', 'redGreen', 'brick'], ['Tracey-Lee and the kids', 'big', 'queenslander'], ['Macca', 'blueWhite', 'twostorey']],
+    tray: {
+      'string.redgreen': 2, 'string.multi': 1, 'string.blue': 1, icicles: 1, garland: 2, net: 1, star: 1, roofSanta: 1,
+      candles: 1, doorWreath: 1, projector: 1, santa: 1, reindeer: 1, roos: 1, snowman: 1, presents: 2,
+      canes: 1, pathLights: 1, letterbox: 1,
+    },
+  },
+  {
+    name: 'Tinsel Crescent', fuse: 13,
+    houses: [['Aunty Bev', 'classy', 'twostorey'], ['Robbo and Kylie', 'aussie', 'shack'], ['Gazza', 'bill', 'cottage']],
+    tray: {
+      'string.warm': 2, 'string.multi': 1, icicles: 1, garland: 1, star: 1, chimney: 1,
+      candles: 1, doorWreath: 1, projector: 1, reindeer: 1, nativity: 1, roos: 1, barbie: 1, hoist: 1,
+      palm: 1, ute: 1, pathLights: 1, presents: 1, letterbox: 1,
+    },
+  },
+  {
+    name: 'Reindeer Road', fuse: 12,
+    houses: [['Jase and Kayleen', 'roofShow', 'queenslander'], ['Uncle Trev', 'blueWhite', 'brick'], ['Narelle', 'traditional', 'cottage'], ['Stevo', 'redGreen', 'shack']],
+    tray: {
+      'string.multi': 1, 'string.blue': 1, 'string.redgreen': 2, chase: 1, icicles: 2, garland: 1, net: 1, sleigh: 1,
+      star: 1, chimney: 1, candles: 1, doorWreath: 1, projector: 1, wreaths: 1, tree: 1, nativity: 1, reindeer: 1,
+      snowman: 1, flamingo: 1, presents: 2, pathLights: 1, canes: 1, letterbox: 1,
+    },
+  },
+  {
+    name: 'Mistletoe Way', fuse: 11,
+    houses: [['Mrs Henderson from number 12', 'classy', 'brick'], ['Thommo', 'big', 'twostorey'], ['Deb and Wayne', 'welcome', 'queenslander'], ['Muzza', 'aussie', 'shack']],
+    tray: {
+      'string.warm': 2, 'string.multi': 2, chase: 1, icicles: 1, garland: 2, net: 1, sign: 1, star: 1, roofSanta: 1,
+      chimney: 1, candles: 1, doorWreath: 1, projector: 1, wreaths: 1, nativity: 1, tree: 1, santa: 1, roos: 1,
+      barbie: 1, hoist: 1, presents: 2, pathLights: 1, canes: 1, letterbox: 1, palm: 1, ute: 1,
+    },
+  },
 ];
+
+/** A house with nothing on it yet: each of its style's spots, empty. */
+export const emptyHouse = (style) => Object.fromEntries(STYLES[style].spots.map((s) => [s, null]));
+
+/** What's left in the tray once the houses have their decorations. */
+export function trayLeft(street, decor) {
+  const left = { ...street.tray };
+  for (const d of decor.flatMap(placed)) left[keyOf(d)] = (left[keyOf(d)] || 0) - 1;
+  return left;
+}
 
 /** The judges' score for one house, out of 100, with what they'd say. */
 export function scoreHouse(decor, request, fuse) {
   const power = powerOf(decor);
   if (power > fuse) return { score: 0, blown: true, met: false, comment: 'Fuse blew. The whole joint’s gone dark!' };
   const filled = placed(decor).length;
-  const coverage = Math.round((filled / SLOT_IDS.length) * 50);
+  const coverage = Math.round((Math.min(filled, FULL) / FULL) * 50);
   const met = REQUESTS[request].check(decor, fuse);
   const variety = new Set(placed(decor).map((d) => d.item)).size >= 3 ? 10 : 0;
   const score = coverage + (met ? 40 : 0) + variety;
@@ -107,52 +223,62 @@ export function scoreHouse(decor, request, fuse) {
 }
 
 export const streetScore = (scores) => Math.round(scores.reduce((n, s) => n + s, 0) / scores.length);
-
-/** Every way to decorate one house (each slot empty or any decoration that fits it). */
-function allDecorations() {
-  const choices = SLOT_IDS.map((slot) => [null, ...SLOTS[slot].items.flatMap((item) => (item === 'string'
-    ? Object.keys(COLOURS).map((colour) => ({ item, colour }))
-    : [{ item }]))]);
-  const out = [];
-  const walk = (i, decor) => {
-    if (i === SLOT_IDS.length) { out.push({ ...decor }); return; }
-    for (const c of choices[i]) { decor[SLOT_IDS[i]] = c; walk(i + 1, decor); }
-  };
-  walk(0, {});
-  return out;
-}
-let ALL = null;
+/** The street's score, unrounded, so the elves' search can tell small steps apart. */
+const rawScore = (street, decor) => street.houses.reduce((n, [, request], i) => n + scoreHouse(decor[i], request, street.fuse).score, 0);
 
 /**
- * The best street score the budget allows (the elves' best): for each house, the best score at each
- * price; then the best way to share the budget between the houses.
+ * The elves' best: how well the tray can be shared out. A search from several fresh starts: try a
+ * change, keep it if it's no worse, and early on sometimes even if it is (so it doesn't get stuck
+ * on a street that needs things moved around). The same every time, so everyone's stars mean the same.
  */
-export function bestPossible(street) {
-  ALL ??= allDecorations();
-  const step = 5;
-  const slots = Math.floor(street.budget / step);
-  const perHouse = street.houses.map(([, request]) => {
-    const best = new Array(slots + 1).fill(0); // best score spending at most i*step
-    for (const decor of ALL) {
-      const c = costOf(decor) / step;
-      if (c > slots) continue;
-      const { score } = scoreHouse(decor, request, street.fuse);
-      if (score > best[c]) best[c] = score;
+export function bestPossible(street, { tries = 10, steps = 12000 } = {}) {
+  let seed = 12345;
+  const rnd = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  const keys = Object.keys(street.tray);
+  const spotsFor = (d, hi) => STYLES[street.houses[hi][2]].spots.filter((s) => SPOTS[s].items.includes(d.item));
+  let best = -1;
+  let bestDecor = null;
+  for (let t = 0; t < tries; t++) {
+    const decor = street.houses.map(([, , style]) => emptyHouse(style));
+    const left = { ...street.tray };
+    let score = rawScore(street, decor);
+    let top = score;
+    let topDecor = decor.map((d) => ({ ...d }));
+    for (let s = 0; s < steps; s++) {
+      const heat = 30 * (1 - s / steps) ** 2;
+      const hi = rnd(decor.length);
+      let undo;
+      if (rnd(3) < 2) {
+        // Put something from the tray into a spot (what was there goes back)
+        const k = keys[rnd(keys.length)];
+        if (left[k] <= 0) continue;
+        const d = fromKey(k);
+        const spots = spotsFor(d, hi);
+        if (!spots.length) continue;
+        const spot = spots[rnd(spots.length)];
+        const was = decor[hi][spot];
+        decor[hi][spot] = d; left[k]--;
+        if (was) left[keyOf(was)]++;
+        undo = () => { decor[hi][spot] = was; left[k]++; if (was) left[keyOf(was)]--; };
+      } else {
+        // Take something off
+        const full = Object.keys(decor[hi]).filter((sp) => decor[hi][sp]);
+        if (!full.length) continue;
+        const spot = full[rnd(full.length)];
+        const was = decor[hi][spot];
+        decor[hi][spot] = null; left[keyOf(was)]++;
+        undo = () => { decor[hi][spot] = was; left[keyOf(was)]--; };
+      }
+      const next = rawScore(street, decor);
+      if (next >= score || rnd(1000) < 1000 * Math.exp((next - score) / Math.max(heat, 0.01))) score = next; else undo();
+      if (score > top) { top = score; topDecor = decor.map((d) => ({ ...d })); }
     }
-    for (let i = 1; i <= slots; i++) best[i] = Math.max(best[i], best[i - 1]);
-    return best;
-  });
-  // Share the budget: total of the house scores, best over every split.
-  let total = new Array(slots + 1).fill(0);
-  for (const best of perHouse) {
-    const next = new Array(slots + 1).fill(0);
-    for (let i = 0; i <= slots; i++) for (let j = 0; j <= i; j++) next[i] = Math.max(next[i], total[i - j] + best[j]);
-    total = next;
+    if (top > best) { best = top; bestDecor = topDecor; }
   }
-  return Math.round(total[slots] / street.houses.length);
+  return { best: Math.round(best / street.houses.length), decor: bestDecor };
 }
 
-/** Stars: against the best possible on that street. */
+/** Stars: against the elves' best on that street. */
 export function starsFor(score, best) {
   if (score >= best - 2) return 3;
   if (score >= best * 0.8) return 2;

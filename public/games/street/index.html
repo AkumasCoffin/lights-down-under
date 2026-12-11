@@ -53,9 +53,8 @@
     <div class="street-hud">
       <div class="hud-name">
         <h2 id="streetName"></h2>
-        <p id="streetHelp">Tap a dashed spot on a house to decorate it. Then switch on the lights for the judges.</p>
+        <p id="streetHelp" aria-live="polite"></p>
       </div>
-      <div class="hud-budget" aria-live="polite"><span>Budget left</span><strong id="budget"></strong></div>
       <button class="btn btn-primary hud-go" id="goBtn" type="button">Switch on the lights</button>
     </div>
 
@@ -77,27 +76,29 @@
       </div>
     </div>
 
+    <section class="street-tray" id="tray" aria-labelledby="trayTitle">
+      <div class="tray-head">
+        <h3 id="trayTitle">Decorations</h3>
+        <span class="tray-count" id="trayCount"></span>
+        <button class="btn tray-reset" id="resetBtn" type="button">Take them all down</button>
+      </div>
+      <div class="tray-items" id="trayItems"></div>
+    </section>
+
     <section class="street-results" id="results" hidden aria-live="polite"></section>
 
     <details class="street-how">
       <summary>How to play</summary>
       <ul>
-        <li>Every house has six spots: the roofline, the top of the roof, the windows, the front fence, and both sides of the yard.</li>
-        <li>Each decoration costs money from the street’s budget and draws power from that house’s fuse. Go over a house’s fuse and its lights blow.</li>
-        <li>The judges give each house up to 50 points for how much of it is lit, 40 for giving the owners what they asked for, and 10 for using three or more kinds of decoration.</li>
-        <li>Stars compare your street with the best the elves could do on that budget. Get a star to unlock the next street.</li>
+        <li>Each street comes with its own decorations, in the tray under the houses. Drag one onto a house (or tap it, then tap a spot): the spots it can go in light up.</li>
+        <li>Houses have spots all over: the roofline, the gutter, the roof itself, the top of the roof, the chimney, the windows, the front door, the side wall, the fence, both sides of the front yard, the path, the letterbox and the driveway. Beach shacks have a palm tree too.</li>
+        <li>Every decoration draws power from that house’s fuse. Go over a house’s fuse and its lights blow.</li>
+        <li>The judges give each house up to 50 points for how lit up it is (six decorations does it), 40 for giving the owners what they asked for, and 10 for using three or more kinds of decoration.</li>
+        <li>There isn’t enough of everything to go round, so share it out. Stars compare your street with the best the elves could do with the same decorations. Get a star to unlock the next street.</li>
       </ul>
     </details>
   </main>
 
-  <div class="picker-backdrop" id="pickerBackdrop" hidden></div>
-  <div class="picker" id="picker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" hidden>
-    <div class="picker-head">
-      <h3 id="pickerTitle"></h3>
-      <button class="btn picker-close" id="pickerClose" type="button">Done</button>
-    </div>
-    <p class="picker-request" id="pickerRequest"></p>
-    <div class="picker-options" id="pickerOptions"></div>
-  </div>
+  <div class="drag-ghost" id="dragGhost" aria-hidden="true" hidden></div>
 </body>
 </html>

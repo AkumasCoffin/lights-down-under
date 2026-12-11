@@ -17,110 +17,136 @@
 .level-btn.is-current .level-stars { color: #8a5a00; }
 
 .street-hud {
-  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px 22px;
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px 22px;
   padding: 14px 18px; margin-bottom: 14px; border-radius: 16px; background: #fff8ea; color: #2a1d12;
 }
 .hud-name h2 { margin: 0; font-size: 1.35rem; font-weight: 800; font-stretch: 85%; }
-.hud-name p { margin: 2px 0 0; color: #5a4936; font-size: 0.9375rem; }
-.hud-budget { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
-.hud-budget span { font-size: 0.8125rem; color: #5a4936; }
-.hud-budget strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.hud-name p { margin: 2px 0 0; color: #5a4936; font-size: 0.9375rem; min-height: 2.6em; }
 .hud-go { white-space: nowrap; }
 
 /* ---------- The street ---------- */
 .street-scene {
   position: relative; overflow-x: auto; overflow-y: hidden; border-radius: 18px;
-  background: linear-gradient(#3b5b86 0%, #6f86a8 55%, #f0b48a 100%);
   border: 6px solid transparent;
   background-image: linear-gradient(#3b5b86 0%, #6f86a8 55%, #f0b48a 100%), repeating-linear-gradient(-45deg, var(--cane) 0 10px, #fff 10px 20px);
   background-origin: border-box; background-clip: padding-box, border-box;
-  transition: filter 0.6s ease;
   scrollbar-color: rgba(255, 255, 255, 0.4) transparent;
 }
 .street-scene.is-night {
   background-image: linear-gradient(#050d1a 0%, #0b1a2a 60%, #142a44 100%), repeating-linear-gradient(-45deg, var(--cane) 0 10px, #fff 10px 20px);
 }
-.street-inner { position: relative; width: max-content; min-width: 100%; }
-.street-row { display: flex; justify-content: center; gap: 10px; padding: 18px 16px 0; }
-.house { position: relative; flex: 0 0 clamp(230px, 24vw, 320px); display: flex; flex-direction: column; gap: 8px; }
+.street-inner { position: relative; width: 100%; min-width: min-content; }
+.street-row { display: flex; justify-content: center; gap: 4px; padding: 16px 14px 0; }
+.house { position: relative; flex: 1 1 0; min-width: 260px; max-width: 400px; display: flex; flex-direction: column; gap: 4px; }
 .house-tag {
-  position: relative; min-height: 96px; padding: 8px 10px 8px 14px; border-radius: 4px 10px 10px 4px;
-  background: #fff3d6; color: #2a1d12; font-size: 0.875rem; line-height: 1.3; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  position: relative; min-height: 80px; padding: 8px 10px 8px 14px; border-radius: 4px 10px 10px 4px;
+  background: #fff3d6; color: #2a1d12; font-size: 0.8125rem; line-height: 1.3; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
 }
 .house-tag::before { content: ""; position: absolute; left: 4px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #c9a56a; }
 .house-tag strong { display: block; font-size: 0.9375rem; }
 .house-tag span { color: #5a4936; font-style: italic; }
 
 .house-art { position: relative; }
-.house-svg { display: block; width: 100%; height: auto; overflow: visible; }
-.lawn { fill: #4f7a3e; transition: fill 0.6s; }
-.wall, .roof { transition: filter 0.6s; }
-.window { fill: #a9c4dd; transition: fill 0.6s; }
-.window-bar { stroke: #fff; stroke-width: 1.2; fill: none; }
-.door { fill: #6b3a22; }
-.knob { fill: var(--gold); }
-.fence path, .fence rect { fill: #f4efe4; transition: filter 0.6s; }
+.lot-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-x pan-y; }
 
-/* Slots: dashed while empty, a "+" to tap */
-.slot { cursor: pointer; outline: none; }
-.slot-hit > * { fill: rgba(255, 255, 255, 0.04); stroke: rgba(255, 255, 255, 0.9); stroke-width: 1.3; stroke-dasharray: 4 3; transition: fill 0.15s; }
-.slot:hover .slot-hit > *, .slot:focus-visible .slot-hit > * { fill: rgba(255, 207, 90, 0.25); stroke: var(--gold); }
-.slot:focus-visible .slot-hit > * { stroke-width: 2.4; stroke-dasharray: none; }
-.slot.is-filled .slot-hit > * { fill: transparent; stroke: transparent; }
-.slot.is-filled:hover .slot-hit > *, .slot.is-filled:focus-visible .slot-hit > * { fill: rgba(255, 207, 90, 0.14); stroke: var(--gold); }
-.slot-plus circle { fill: var(--cane); stroke: #fff; stroke-width: 1.2; }
-.slot-plus path { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
-.slot.is-filled .slot-plus { display: none; }
-.is-night .slot-hit > *, .is-night .slot-plus { display: none; }
-.is-night .slot { cursor: default; }
+/* The block and the house (dimmed together at night) */
+.lawn { fill: #5b8a45; }
+.concrete { fill: #c4beb2; }
+.pavers { fill: #d4bf98; }
+.window { fill: #a9c4dd; }
+.window-bar { stroke: #fff; stroke-width: 0.7; fill: none; }
+.knob { fill: var(--gold); }
+.tex { fill: none; stroke-width: 0.45; }
+.boards .tex { stroke: rgba(0, 0, 0, 0.1); }
+.mortar .tex { stroke: rgba(255, 255, 255, 0.22); }
+.iron, .tiles { fill: none; stroke: rgba(0, 0, 0, 0.14); stroke-width: 0.5; }
+.lattice { fill: none; stroke: #d9d0bd; stroke-width: 0.5; }
+.stilt { fill: none; stroke: #d8cfbd; stroke-width: 2; }
+.step { fill: none; stroke: rgba(0, 0, 0, 0.18); stroke-width: 0.5; }
+.picket { fill: none; stroke: #f4efe4; stroke-width: 1.7; }
+.rail { fill: none; stroke: #e4dccb; stroke-width: 1.1; }
+.post { fill: none; stroke: #6b5a48; stroke-width: 1.1; }
+.palm-trunk { fill: none; stroke: #8a6a45; stroke-width: 6; stroke-linecap: round; }
+.frond { fill: none; stroke: #2f7a3c; stroke-width: 4.5; stroke-linecap: round; }
+.coconut { fill: #5a3d22; }
+.dim { transition: filter 0.6s; }
+.is-night .dim { filter: brightness(0.36) saturate(0.7); }
+.is-night .window { fill: #ffd27a; }
 
 /* Decorations: dim by day, glowing at night */
-.wire { fill: none; stroke: #2a2a2a; stroke-width: 0.8; }
-.bulb { fill: var(--c); opacity: 0.55; }
-.bulb-shape { fill: var(--c); opacity: 0.7; }
-.icicle { stroke: #dfe9f5; stroke-width: 0.9; opacity: 0.7; }
-.glow-line { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; opacity: 0.7; }
+.wire { fill: none; stroke: #2a2a2a; stroke-width: 0.5; }
+.bulb { fill: var(--c); opacity: 0.6; }
+.bulb-shape { fill: var(--c); opacity: 0.75; }
+.icicle { stroke: #dfe9f5; stroke-width: 0.6; opacity: 0.7; }
+.glow-line { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; opacity: 0.75; }
+.garland { fill: none; stroke: #1f6a3a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.flake { fill: none; stroke: #eef6ff; stroke-width: 0.7; stroke-linecap: round; opacity: 0.6; }
 .inflate-red { fill: #d9333d; } .inflate-belt { fill: #2a1d12; } .inflate-face { fill: #f6d2b5; }
 .inflate-beard, .inflate-white { fill: #fff; }
+.blow-white { fill: #f4f8ff; stroke: #c9d8e8; stroke-width: 0.8; }
+.blow-green { fill: #3f9a4a; } .croc-ridge { fill: none; stroke: #2a6d33; stroke-width: 1.6; } .teeth { fill: none; stroke: #fff; stroke-width: 1; }
+.hat, .coal { fill: #222; } .carrot { fill: #f08a2a; } .scarf { fill: #d9333d; }
 .cane-w { fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; }
 .cane-r { fill: none; stroke: #e23c45; stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 2.4 2.4; }
 .tree-trunk { fill: #6b3a22; } .tree-body { fill: #1f6a3a; }
 .inflate-pink { fill: #ff8fc8; } .neck { fill: none; stroke: #ff8fc8; stroke-width: 4; stroke-linecap: round; }
 .legs { stroke: #e86aa8; stroke-width: 1.6; } .beak { fill: #2a1d12; }
 .sack { fill: #8a5a3b; } .candle { fill: #fffaf0; }
-.wreath { fill: none; stroke: #1f7a3a; stroke-width: 2.6; } .bow { stroke: #e23c45; stroke-width: 1.6; stroke-linecap: round; }
+.wreath { fill: none; stroke: #1f7a3a; stroke-width: 1.8; } .bow { stroke: #e23c45; stroke-width: 1; stroke-linecap: round; }
+.stable { fill: #6b4a2e; } .stable-roof { fill: #4a3220; } .straw { fill: #d9b45a; } .manger { fill: #8a5a3b; } .baby { fill: #fff3e0; }
+.robe-blue { fill: #3f6fb5; } .robe-brown { fill: #8a5a3b; } .face { fill: #f2c9a5; }
+.hoist-pole { fill: none; stroke: #b9bcc2; stroke-width: 2.4; }
+.sleigh-body { fill: #c92e37; } .runner { fill: none; stroke: #ffcf5a; stroke-width: 2.4; stroke-linecap: round; } .rein { fill: none; stroke: #6b3a22; stroke-width: 1; }
+.sign-board { fill: rgba(20, 20, 30, 0.85); }
+.sign-text { font: 800 4.3px/1 var(--font, system-ui), sans-serif; text-anchor: middle; fill: var(--c); letter-spacing: 0.2px; }
+.ribbon { fill: none; stroke: #ffcf5a; stroke-width: 0.9; }
+.tyre { fill: #1a1a1a; }
+.bbq-leg { fill: none; stroke: #444; stroke-width: 0.9; }
+.snag { fill: none; stroke: #a8432c; stroke-width: 1.4; stroke-linecap: round; }
+.smoke { fill: none; stroke: rgba(230, 230, 230, 0.6); stroke-width: 1; stroke-linecap: round; }
+.apron { fill: #f4efe4; } .tongs { stroke: #bbb; stroke-width: 1.2; }
 
-/* The houses' details: weatherboards, brick mortar, tin ridges, a Queenslander's stilts and lattice */
-.house-extra { transition: filter 0.6s; }
-.boards path { stroke: rgba(0, 0, 0, 0.08); stroke-width: 0.8; }
-.mortar path { stroke: rgba(255, 255, 255, 0.2); stroke-width: 0.7; }
-.iron path { stroke: rgba(0, 0, 0, 0.16); stroke-width: 0.8; }
-.lattice-bg { fill: #2b2a26; }
-.lattice { stroke: #e4dccb; stroke-width: 0.9; }
-.stilt { fill: #d8cfbd; }
-.stairs { fill: #c9b79a; }
-.band { fill: rgba(0, 0, 0, 0.1); }
-
-.is-night .wall, .is-night .roof, .is-night .fence path, .is-night .fence rect, .is-night .door, .is-night .house-extra { filter: brightness(0.38) saturate(0.7); }
-.is-night .lawn { fill: #17301f; }
-.is-night .window { fill: #ffd27a; }
-.is-night .bulb, .is-night .bulb-shape { opacity: 1; filter: drop-shadow(0 0 2.5px var(--c)) drop-shadow(0 0 5px var(--c)); animation: bulb-twinkle 1.4s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
-.is-night .icicle { opacity: 1; stroke: #f4f8ff; filter: drop-shadow(0 0 2px #cfe6ff); }
-.is-night .glow-line { opacity: 1; filter: drop-shadow(0 0 3px var(--c)); }
-.is-night .inflate-red, .is-night .inflate-face, .is-night .inflate-beard, .is-night .inflate-white { filter: drop-shadow(0 0 6px rgba(255, 120, 120, 0.7)); }
-.is-night .inflate-pink, .is-night .neck { filter: drop-shadow(0 0 6px rgba(255, 143, 200, 0.8)); }
-.is-night .wreath { filter: brightness(1.2); }
+.is-night .bulb, .is-night .bulb-shape { opacity: 1; filter: drop-shadow(0 0 1.6px var(--c)) drop-shadow(0 0 3.5px var(--c)); animation: bulb-twinkle 1.4s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+.is-night .icicle { opacity: 1; stroke: #f4f8ff; filter: drop-shadow(0 0 1.5px #cfe6ff); }
+.is-night .glow-line { opacity: 1; filter: drop-shadow(0 0 2.5px var(--c)); }
+.is-night .flake { opacity: 1; filter: drop-shadow(0 0 2px #cfe6ff); }
+.is-night .sign-text { filter: drop-shadow(0 0 1.5px var(--c)) drop-shadow(0 0 3px var(--c)); }
+.is-night .inflate-red, .is-night .inflate-face, .is-night .inflate-beard, .is-night .inflate-white { filter: drop-shadow(0 0 5px rgba(255, 120, 120, 0.7)); }
+.is-night .inflate-pink, .is-night .neck { filter: drop-shadow(0 0 5px rgba(255, 143, 200, 0.8)); }
+.is-night .blow-white { filter: drop-shadow(0 0 5px rgba(200, 230, 255, 0.8)); }
+.is-night .blow-green { filter: drop-shadow(0 0 5px rgba(120, 230, 140, 0.7)); }
+.is-night .garland { filter: brightness(0.8); }
 .is-night .bulb--chase { animation: bulb-chase 1.2s linear infinite; animation-delay: var(--d, 0s); }
 @keyframes bulb-chase { 0%, 70%, 100% { opacity: 0.35; } 10%, 30% { opacity: 1; } }
 .is-night .tree-body { filter: brightness(0.7); }
 @keyframes bulb-twinkle { from { opacity: 0.6; } to { opacity: 1; } }
 
 /* A blown fuse: everything at that house goes dark */
-.is-night .house.is-blown .slot-decor { opacity: 0.2; filter: grayscale(1); }
-.is-night .house.is-blown .slot-decor * { animation: none; filter: none; }
+.is-night .house.is-blown .decor { opacity: 0.2; filter: grayscale(1); }
+.is-night .house.is-blown .decor * { animation: none; filter: none; }
 .is-night .house.is-blown .window { fill: #2a3646; }
 
-.house-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 2px 12px; color: var(--snow); font-size: 0.8125rem; }
+/* The spots: they light up while you're holding something that goes there */
+.spot { outline: none; }
+/* Only what you can use is in the way: while holding, the spots it fits; otherwise, the decorations already up */
+.street-scene:not(.is-holding) .spot:not(.is-filled), .is-holding .spot:not(.is-target) { pointer-events: none; }
+.spot .hit { fill: transparent; stroke: transparent; stroke-width: 1; }
+.spot .hit-line { fill: none; stroke: transparent; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.spot.is-filled { cursor: grab; }
+.spot.is-filled:hover .hit, .spot.is-filled:focus-visible .hit { stroke: rgba(255, 255, 255, 0.8); stroke-dasharray: 2 1.6; }
+.spot.is-filled:hover .hit-line, .spot.is-filled:focus-visible .hit-line { stroke: rgba(255, 255, 255, 0.35); }
+.is-holding .spot { cursor: not-allowed; }
+.is-holding .spot.is-target { cursor: copy; }
+.is-holding .spot.is-target .hit { fill: rgba(255, 207, 90, 0.2); stroke: var(--gold); stroke-dasharray: 2.4 1.6; animation: spot-pulse 1.1s ease-in-out infinite alternate; }
+.is-holding .spot.is-target .hit-line { stroke: rgba(255, 207, 90, 0.45); animation: spot-pulse 1.1s ease-in-out infinite alternate; }
+.is-holding .spot.is-target.is-meh .hit { fill: rgba(255, 120, 130, 0.16); stroke: #ff9aa0; }
+.is-holding .spot.is-target.is-meh .hit-line { stroke: rgba(255, 140, 150, 0.4); }
+.is-holding .spot.is-over .hit, .is-holding .spot.is-target:focus-visible .hit { fill: rgba(255, 207, 90, 0.42); stroke-dasharray: none; stroke-width: 1.6; animation: none; }
+.is-holding .spot.is-over .hit-line, .is-holding .spot.is-target:focus-visible .hit-line { stroke: rgba(255, 207, 90, 0.8); animation: none; }
+@keyframes spot-pulse { from { opacity: 0.55; } to { opacity: 1; } }
+.is-night .spot { pointer-events: none; }
+
+.house-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 4px 10px; color: var(--snow); font-size: 0.8125rem; }
 .fuse { display: inline-flex; align-items: center; gap: 6px; }
 .fuse-label { opacity: 0.85; }
 .fuse-bar { position: relative; width: 70px; height: 8px; border-radius: 99px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
@@ -129,12 +155,11 @@
 .fuse.is-over .fuse-fill { background: #ff4d57; }
 .fuse.is-over .fuse-num { color: #ffb0b4; font-weight: 800; }
 .fuse-num { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
-.house-cost { opacity: 0.85; white-space: nowrap; }
-@media (max-width: 900px) { .fuse-bar { width: 46px; } .fuse-label { display: none; } }
+.house-count { opacity: 0.85; white-space: nowrap; }
 
 /* The judges' scorecard above each house */
 .house-card {
-  position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); width: 100%; min-height: 96px; justify-content: center;
+  position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); width: 100%; min-height: 80px; justify-content: center;
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 10px; border-radius: 12px;
   background: #fff; color: #2a1d12; text-align: center; font-size: 0.8125rem; line-height: 1.25;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); animation: card-pop 0.35s ease-out;
@@ -155,6 +180,41 @@
 .ute-sign { fill: var(--gold); } .ute-sign-text { font-family: var(--font); font-size: 8px; font-weight: 800; fill: #2a1d12; text-anchor: middle; }
 .ute-light { fill: #fff6c4; filter: drop-shadow(0 0 4px #fff6c4); }
 
+/* ---------- The tray of decorations, kept in reach at the bottom ---------- */
+.street-tray {
+  position: sticky; bottom: 0; z-index: 5; margin-top: 12px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0; background: #fff8ea; color: #2a1d12; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+}
+.street-tray.is-off { opacity: 0.6; }
+.tray-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tray-head h3 { margin: 0; font-size: 1rem; font-weight: 800; }
+.tray-count { color: #5a4936; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.tray-reset { margin-left: auto; padding: 6px 12px; font-size: 0.8125rem; white-space: nowrap; }
+.tray-items { display: flex; flex-wrap: wrap; gap: 5px; max-height: 104px; overflow-y: auto; scrollbar-width: thin; }
+.tray-chip {
+  display: grid; grid-template-columns: 38px auto; grid-template-areas: "art name" "art facts"; align-items: center; column-gap: 7px;
+  padding: 4px 9px 4px 4px; border-radius: 11px; border: 1.5px solid #e7d9bd; background: #fff; color: inherit; font: inherit; text-align: left;
+  cursor: grab; touch-action: pan-x; user-select: none; -webkit-user-select: none;
+}
+.tray-chip:hover:not(:disabled), .tray-chip:focus-visible { border-color: var(--cane); outline: none; }
+.tray-chip.is-held { border-color: #1f7a3a; background: #eef8ef; box-shadow: 0 0 0 2px rgba(31, 122, 58, 0.25); }
+.tray-chip.is-empty { opacity: 0.4; }
+.tray-chip:disabled { cursor: not-allowed; }
+.chip-art { grid-area: art; display: block; width: 38px; height: 34px; border-radius: 8px; background: #14243a; }
+.chip-art svg { display: block; width: 100%; height: 100%; }
+.chip-art .bulb, .drag-ghost .bulb { opacity: 1; filter: drop-shadow(0 0 1px var(--c)); }
+.chip-name { grid-area: name; font-weight: 750; font-size: 0.78rem; line-height: 1.12; max-width: 15ch; }
+.chip-facts { grid-area: facts; display: flex; gap: 8px; font-size: 0.75rem; color: #5a4936; font-variant-numeric: tabular-nums; }
+.chip-count { font-weight: 800; color: #2a1d12; }
+
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 30; width: 60px; height: 48px; padding: 4px; border-radius: 10px; pointer-events: none;
+  background: rgba(20, 36, 58, 0.92); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); border: 2px solid var(--gold);
+}
+.drag-ghost[hidden] { display: none; }
+.drag-ghost svg { display: block; width: 100%; height: 100%; }
+body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+
 /* ---------- Results ---------- */
 .street-results { margin-top: 16px; padding: 18px 20px; border-radius: 16px; background: #fff8ea; color: #2a1d12; text-align: center; }
 .street-results h2 { margin: 4px 0 6px; font-size: 1.5rem; font-weight: 800; font-stretch: 85%; }
@@ -169,50 +229,19 @@
 .street-how summary { cursor: pointer; font-weight: 700; color: var(--ink); }
 .street-how ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; max-width: 75ch; }
 
-/* ---------- The picker ---------- */
-.picker-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(4, 10, 20, 0.55); }
-.picker-backdrop[hidden], .picker[hidden] { display: none; }
-.picker {
-  position: fixed; z-index: 21; left: 50%; bottom: 0; transform: translateX(-50%);
-  width: min(100%, 560px); max-height: min(80dvh, 640px); overflow-y: auto;
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0;
-  background: #fff8ea; color: #2a1d12; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.4);
-}
-.picker-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.picker-head h3 { margin: 0; font-size: 1.15rem; font-weight: 800; }
-.picker-request { margin: 4px 0 12px; color: #5a4936; font-style: italic; font-size: 0.9375rem; }
-.picker-options { display: grid; gap: 6px; }
-.pick-opt {
-  display: grid; grid-template-columns: 48px 1fr auto; grid-template-areas: "sw name facts" "sw fit fit"; align-items: center; gap: 2px 10px;
-  width: 100%; padding: 8px 10px; border-radius: 12px; border: 1.5px solid #e7d9bd; background: #fff; color: inherit; font: inherit; text-align: left; cursor: pointer;
-}
-.pick-opt:hover:not(:disabled), .pick-opt:focus-visible { border-color: var(--cane); outline: none; }
-.pick-opt.is-current { border-color: #1f7a3a; background: #eef8ef; }
-.pick-opt:disabled { opacity: 0.5; cursor: not-allowed; }
-.pick-none { grid-template-columns: 1fr; grid-template-areas: "name"; }
-.pick-swatch { grid-area: sw; display: block; width: 48px; height: 24px; border-radius: 6px; background: #14243a; }
-.pick-swatch svg { display: block; width: 100%; height: 100%; }
-.pick-swatch .bulb { opacity: 1; filter: drop-shadow(0 0 2px var(--c)); }
-.pick-swatch .wire { stroke: #555; }
-.pick-name { grid-area: name; font-weight: 750; display: flex; flex-direction: column; line-height: 1.2; }
-.pick-name small { font-weight: 500; color: #5a4936; }
-.pick-facts { grid-area: facts; display: flex; gap: 8px; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: #5a4936; }
-.pick-facts .is-warn { color: #c92e37; font-weight: 700; }
-.pick-notes { grid-area: fit; display: flex; flex-wrap: wrap; gap: 2px 12px; }
-.pick-notes:empty { display: none; }
-.pick-fit { font-size: 0.8125rem; font-weight: 700; }
-.pick-fit.is-yes { color: #1f7a3a; }
-.pick-fit.is-no { color: #c92e37; }
-
+@media (max-width: 900px) { .fuse-bar { width: 46px; } .fuse-label { display: none; } }
 @media (max-width: 720px) {
-  .street-hud { grid-template-columns: 1fr auto; }
-  .hud-go { grid-column: 1 / -1; }
+  .street-hud { grid-template-columns: 1fr; }
   .street-row { justify-content: flex-start; }
-  .house { flex: 0 0 230px; }
+  .house { flex: 0 0 270px; max-width: none; }
+  .tray-items { flex-wrap: nowrap; overflow-x: auto; max-height: none; scrollbar-width: none; margin: 0 -12px; padding: 0 12px 2px; }
+  .tray-items::-webkit-scrollbar { display: none; }
+  .tray-chip { flex: none; }
+  .tray-head h3 { font-size: 0.9375rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .is-night .bulb, .is-night .bulb-shape, .house-card { animation: none; }
-  .street-scene { transition: none; }
+  .is-night .bulb, .is-night .bulb-shape, .house-card, .is-holding .spot.is-target .hit, .is-holding .spot.is-target .hit-line { animation: none; }
+  .dim { transition: none; }
 }
 
 /* Wide screens: the title and streets down the left, like the other games, and the street gets the rest */
