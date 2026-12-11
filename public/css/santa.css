@@ -376,3 +376,18 @@
 .plan-order li em { display: block; font-style: normal; font-size: 0.8125rem; }
 .plan-order li.is-same em { color: #1f7a3a; }
 .plan-order li.is-diff em { color: #c92e37; font-weight: 700; }
+
+/* During a planned or test flight: the time, and which cities are having Christmas right now */
+.sim-clock {
+  position: absolute; top: 20px; left: 20px; z-index: 4;
+  padding: 6px 12px; border-radius: 999px; background: rgba(8, 19, 32, 0.85); border: 1px solid rgba(255, 207, 90, 0.5);
+  color: var(--gold); font-weight: 800; font-size: 0.9375rem; font-variant-numeric: tabular-nums;
+}
+.sim-clock[hidden] { display: none; }
+.city.is-xmas-now .city-hit { fill: rgba(255, 207, 90, 0.25); stroke: var(--gold); stroke-width: 0.6; animation: xmas-now 0.9s ease-in-out infinite alternate; }
+.city.is-xmas-now .city-label { fill: var(--gold); }
+.city.is-missed .city-hit { fill: rgba(226, 60, 69, 0.18); stroke: #ff6b73; stroke-width: 0.5; stroke-dasharray: 1 0.8; }
+.city.is-missed .city-label { fill: #ffb0b4; }
+@keyframes xmas-now { from { stroke-opacity: 0.4; } to { stroke-opacity: 1; } }
+@media (max-width: 760px) { .sim-clock { top: 16px; left: 16px; font-size: 0.8125rem; } }
+@media (prefers-reduced-motion: reduce) { .city.is-xmas-now .city-hit { animation: none; } }

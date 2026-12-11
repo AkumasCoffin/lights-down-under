@@ -1,15 +1,17 @@
 // Flights on the Santa Tracker map that aren't the real one: the elves' test flights in the
 // practice run, and the routes visitors plan themselves.
 //
-// The rules: Santa leaves the North Pole an hour before the first of the cities reaches midnight and
-// flies at reindeer speed. If he gets to a city before its midnight he waits; he's "on time" if he
-// delivers within an hour of its midnight. Visit a city whose midnight has long gone and he's late.
+// The rules: Santa flies at reindeer speed and visits each city on Christmas Eve night, between 10pm
+// and 12:30am its time (when NORAD and Google have him coming). If he gets there before 10pm he waits;
+// after 12:30am he's late.
 import { christmasMidnight } from './santa-route.js';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 export const KMH = 15_000; // reindeer speed
-export const ON_TIME = 60 * MIN;
+/** The visiting window around a city's midnight: from 10pm on Christmas Eve to 12:30am. */
+export const EARLY = 2 * HOUR;
+export const ON_TIME = 30 * MIN;
 
 /** Well-known cities, spread over the world's timezones. */
 export const CITIES = [
@@ -56,10 +58,13 @@ export function distanceKm(a, b) {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Fly a route (cities in visiting order) and see how it goes. */
-export function simulate(route, year) {
+/**
+ * Fly a route (cities in visiting order) and see how it goes. `takeoff` is when he leaves the Pole:
+ * the planner passes the real night's take-off; by default it's an hour before the first city's Christmas.
+ */
+export function simulate(route, year, takeoff) {
   const due = route.map((c) => christmasMidnight(c.tz, year));
-  const start = Math.min(...due) - HOUR;
+  const start = takeoff ?? Math.min(...due) - HOUR;
   let t = start;
   let at = { lat: 90, lng: route[0]?.lng ?? 0 };
   let km = 0;
@@ -67,9 +72,9 @@ export function simulate(route, year) {
     const d = distanceKm(at, city);
     km += d;
     const arrive = t + (d / KMH) * HOUR;
-    const deliver = Math.max(arrive, due[i]);
-    const late = deliver - due[i];
-    const leg = { city, from: at, depart: t, arrive, deliver, due: due[i], late, onTime: late <= ON_TIME };
+    const deliver = Math.max(arrive, due[i] - EARLY);
+    const late = deliver - (due[i] + ON_TIME); // how far past 12:30am, when he's late
+    const leg = { city, from: at, depart: t, arrive, deliver, due: due[i], late, onTime: late <= 0 };
     t = deliver;
     at = city;
     return leg;
@@ -145,7 +150,8 @@ export function testFlights(year) {
     {
       name: 'Australia first',
       intro: 'Test flight 3: Australia first, obviously. The Aussie elves insisted.',
-      route: [...best.filter((c) => c.country === 'Australia'), ...best.filter((c) => c.country !== 'Australia')],
+      // All of Australia, Perth included: waiting for Perth's night is what makes him miss Auckland.
+      route: [...cities(['sydney', 'perth']), ...best.filter((c) => c.country !== 'Australia')],
     },
   ];
 }

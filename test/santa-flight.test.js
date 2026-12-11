@@ -20,8 +20,8 @@ test('the elves’ route gets every city on time and scores 100, whatever the ci
 test('a route in the wrong order is late and scores lower', () => {
   const best = simulate(bestRoute(CITIES, YEAR), YEAR);
   const backwards = simulate(bestRoute(CITIES, YEAR).reverse(), YEAR);
-  assert.equal(backwards.onTime, 1); // only the first city: he waits there for its midnight
-  assert.ok(score(backwards, best) < 20);
+  assert.ok(backwards.onTime <= 2, `${backwards.onTime} on time`); // the first city or two: he waits there for its night
+  assert.ok(score(backwards, best) < 30);
 });
 
 test('every elf test flight fails, but Australia-first only just', () => {
