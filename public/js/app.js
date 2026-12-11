@@ -285,7 +285,7 @@ function setMode(mode) {
   clearTimeout(browseTimer);
   els.stage.classList.remove('mode-browse', 'mode-detail', 'mode-add', 'mode-top', 'mode-trail');
   els.stage.classList.add(`mode-${mode}`);
-  els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form', 'is-page', 'is-top', 'is-xmas');
+  els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form', 'is-page', 'is-top');
   if (mode === 'detail' || mode === 'top' || mode === 'trail') els.panel.classList.add('is-detail');
   if (mode !== 'trail') map.removeLayer(trailLayer);
   els.topBtn.setAttribute('aria-pressed', String(mode === 'top'));
@@ -938,7 +938,7 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
   const heading = h('h2', { class: 'panel-title top-title', tabindex: '-1' },
     suburbFilter ? `Top rated in ${suburbFilter}` : stateFilter ? `Top rated in ${stateFilter}` : 'Top rated this Christmas');
 
-  els.panel.classList.add('is-page', 'is-top', 'is-xmas');
+  els.panel.classList.add('is-page', 'is-top');
   els.panelBody.replaceChildren(h('div', { class: 'page-wrap page-wrap--wide top-page' }, ...[
     h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeLeaderboard }, icon('back'), 'Map'),
     h('header', { class: 'top-head' },
@@ -1119,7 +1119,7 @@ function openAdd() {
   setMode('add');
   history.replaceState(null, '', '/');
   setActive(null);
-  els.panel.classList.add('is-form', 'is-xmas');
+  els.panel.classList.add('is-form');
 
   const cfg = state.config.form || { relationships: {}, displayTypes: {}, features: {}, states: [] };
   let step = 0;

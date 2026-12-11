@@ -1,4 +1,4 @@
-/* Christmas pages inside the map's panel (Top rated, and adding a display):
+/* The map's side panel, and the pages that open in it (Top rated, adding a display):
    the Santa Tracker's snowy North Pole night. */
 
 /* ---------- The night sky, with a candy-cane band along the top and falling snow ---------- */
@@ -63,6 +63,41 @@
 
 @media (prefers-reduced-motion: reduce) {
   .panel.is-xmas::before, .xmas-parade * { animation: none !important; }
+}
+
+/* ---------- The side panel: the list of displays and a display's details ---------- */
+.is-xmas .panel-title, .is-xmas .detail-title { color: var(--snow); text-shadow: 0 0 18px rgba(255, 207, 90, 0.28); }
+.is-xmas .display-row:hover, .is-xmas .display-row:focus-visible { background: rgba(255, 207, 90, 0.08); }
+
+/* The display's photo, in a candy-cane frame */
+.is-xmas .detail > .photo::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  border: 6px solid transparent; border-radius: inherit;
+  border-image: repeating-linear-gradient(45deg, var(--cane) 0 10px, var(--snow) 10px 20px) 6;
+}
+/* Each section heading hangs from a little bulb */
+.is-xmas .detail-block h3 { display: flex; align-items: center; gap: 8px; }
+.is-xmas .detail-block h3::before {
+  content: ''; flex: none; width: 8px; height: 11px; margin-top: 2px;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: var(--c, var(--cane)); box-shadow: 0 0 8px var(--c, var(--cane));
+}
+.is-xmas .detail-block:nth-of-type(4n + 2) h3 { --c: var(--elf); }
+.is-xmas .detail-block:nth-of-type(4n + 3) h3 { --c: var(--gold); }
+.is-xmas .detail-block:nth-of-type(4n + 4) h3 { --c: #4a9bdd; }
+
+/* Snow drifted along the bottom of the panel, under the Add button */
+.is-xmas .panel-foot { position: relative; padding-bottom: 28px; border-top-color: rgba(255, 244, 221, 0.1); }
+.is-xmas .panel-foot::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 18px; pointer-events: none;
+  background:
+    radial-gradient(9% 9px at 6% 10px, var(--snow) 96%, transparent),
+    radial-gradient(14% 10px at 26% 10px, var(--snow) 96%, transparent),
+    radial-gradient(10% 8px at 50% 11px, var(--snow) 96%, transparent),
+    radial-gradient(15% 10px at 74% 10px, var(--snow) 96%, transparent),
+    radial-gradient(9% 9px at 95% 10px, var(--snow) 96%, transparent),
+    linear-gradient(var(--snow), var(--snow)) 0 10px / 100% 8px no-repeat;
+  opacity: 0.92;
 }
 
 /* ---------- Adding a display ---------- */
