@@ -1,0 +1,59 @@
+/* Christmas characters shared by the Santa page, the game and the Top rated page. */
+:root { --cane: #e23c45; --snow: #f4f8ff; --elf: #2fa84f; --gold: #ffcf5a; }
+
+.present-box { fill: var(--c, var(--cane)); }
+.present-lid { fill: var(--c, var(--cane)); filter: brightness(1.15); }
+.present-ribbon, .present-bow { fill: none; stroke: #fff6d8; stroke-width: 2; stroke-linecap: round; }
+.present--red { --c: #e23c45; }
+.present--amber { --c: #ffb547; }
+.present--green { --c: #2fa84f; }
+.present--blue { --c: #4a9bdd; }
+.present--pink { --c: #ff7bd5; }
+
+/* ---------- The characters ---------- */
+.pg-body { fill: #1b2430; }
+.pg-wing { fill: #1b2430; transform-box: fill-box; transform-origin: top center; }
+.pg-belly { fill: #f4f7fb; }
+.pg-eye { fill: #0b0f14; }
+.pg-beak, .pg-foot { fill: #ff9f1c; }
+.pg-scarf { fill: var(--elf); }
+.hat-red { fill: var(--cane); }
+.hat-white { fill: #fff; }
+.waddle .pg-wing--l, .map-penguin .pg-wing--l { animation: flap 0.45s ease-in-out infinite alternate; }
+
+.elf-leg { fill: #e23c45; }
+.elf-stripe { stroke: #fff; stroke-width: 1.3; }
+.elf-shoe { fill: #4a2c17; }
+.elf-coat { fill: var(--elf); }
+.elf-belt { fill: #3a2414; }
+.elf-buckle { fill: none; stroke: var(--gold); stroke-width: 1.3; }
+.elf-collar { fill: var(--cane); }
+.elf-arm { fill: none; stroke: var(--elf); stroke-width: 4.5; stroke-linecap: round; }
+.elf-hand { fill: #f6d2b5; }
+.elf-arm--wave { transform-box: view-box; transform-origin: 32px 36px; animation: wave 0.6s ease-in-out infinite alternate; }
+.elf-ear, .elf-face { fill: #f6d2b5; }
+.elf-cheek { fill: #f29a9a; }
+.elf-eye { fill: #1d140c; }
+.elf-smile { fill: none; stroke: #8a3a2a; stroke-width: 1.4; stroke-linecap: round; }
+.elf-hat { fill: var(--elf); }
+.elf-hat-band { fill: var(--cane); }
+.elf-bell { fill: var(--gold); }
+.gift-red { fill: var(--cane); }
+.gift-ribbon, .gift-bow { fill: none; stroke: var(--gold); stroke-width: 2.2; stroke-linecap: round; }
+.elf-gift { animation: lift 1s ease-in-out infinite alternate; }
+
+.cane-white { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; }
+.cane-red { fill: none; stroke: var(--cane); stroke-width: 7; stroke-dasharray: 5 5; stroke-linecap: butt; animation: stripes 1s linear infinite; }
+
+@keyframes stripes { to { stroke-dashoffset: -10; } }
+@keyframes waddle { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+@keyframes flap { from { transform: rotate(0deg); } to { transform: rotate(-28deg); } }
+@keyframes wave { from { transform: rotate(-14deg); } to { transform: rotate(22deg); } }
+@keyframes lift { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes elf-hop { 0%, 60%, 100% { transform: translateY(0); } 75% { transform: translateY(-12px); } }
+@keyframes walk-across { from { transform: translateX(-60px); } to { transform: translateX(calc(var(--w, 1200px) + 20px)); } }
+@keyframes walk-back { from { transform: translateX(calc(var(--w, 1200px) + 20px)); } to { transform: translateX(-60px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .waddle, .waddle *, [class^="elf-"], .elf-gift, .cane-red { animation: none !important; }
+}

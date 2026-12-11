@@ -1,4 +1,5 @@
-import { h, api, icon } from './dom.js';
+import { h, api, icon, svg } from './dom.js';
+import * as art from './santa-art.js';
 import { mountFestoon, bulbMarkup, colorFor } from './lights.js';
 import { photoEl } from './photo.js';
 import { detailSections, liveStatus, addressText, areaPath } from './details.js';
@@ -284,7 +285,7 @@ function setMode(mode) {
   clearTimeout(browseTimer);
   els.stage.classList.remove('mode-browse', 'mode-detail', 'mode-add', 'mode-top', 'mode-trail');
   els.stage.classList.add(`mode-${mode}`);
-  els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form', 'is-page');
+  els.panel.classList.remove('is-compact', 'is-expanded', 'is-detail', 'is-form', 'is-page', 'is-top');
   if (mode === 'detail' || mode === 'top' || mode === 'trail') els.panel.classList.add('is-detail');
   if (mode !== 'trail') map.removeLayer(trailLayer);
   els.topBtn.setAttribute('aria-pressed', String(mode === 'top'));
@@ -937,16 +938,19 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
   const heading = h('h2', { class: 'panel-title top-title', tabindex: '-1' },
     suburbFilter ? `Top rated in ${suburbFilter}` : stateFilter ? `Top rated in ${stateFilter}` : 'Top rated this Christmas');
 
-  els.panel.classList.add('is-page');
-  els.panelBody.replaceChildren(h('div', { class: 'page-wrap page-wrap--wide' }, ...[
+  els.panel.classList.add('is-page', 'is-top');
+  els.panelBody.replaceChildren(h('div', { class: 'page-wrap page-wrap--wide top-page' }, ...[
     h('button', { class: 'btn btn-ghost back-btn', type: 'button', onclick: closeLeaderboard }, icon('back'), 'Map'),
     h('header', { class: 'top-head' },
-      h('div', null,
+      h('div', { class: 'top-title-row' },
+        h('span', { class: 'top-cane' }, svg(art.cane)),
         heading,
-        h('p', { class: 'panel-sub' }, 'Ranked by visitors’ stars. Displays with more ratings count for more.')),
+        h('span', { class: 'top-cane top-cane--flip' }, svg(art.cane))),
+      h('p', { class: 'panel-sub' }, 'Ranked by visitors’ stars. Displays with more ratings count for more.'),
       h('div', { class: 'top-filters' }, filter, suburbSelect)),
     listSlot,
     pageLink,
+    topSnowbank(),
   ].filter(Boolean)));
   heading.focus({ preventScroll: true });
 
@@ -958,9 +962,12 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
     if (state.mode !== 'top' || state.topState !== stateFilter || state.topSuburb !== suburbFilter) return;
     listSlot.removeAttribute('aria-busy');
     if (!entries.length) {
-      listSlot.replaceChildren(h('div', { class: 'empty' },
-        h('p', null, suburbFilter ? `No rated displays in ${suburbFilter} yet.` : stateFilter ? `No rated displays in ${stateFilter} yet.` : 'No displays have been rated yet.'),
-        h('p', null, 'Open a display on the map and give it some stars.')));
+      listSlot.replaceChildren(h('div', { class: 'top-empty' },
+        h('span', { class: 'top-empty-gift' }, svg(art.present('red'))),
+        h('div', null,
+          h('p', { class: 'top-empty-title' }, suburbFilter ? `No rated displays in ${suburbFilter} yet` : stateFilter ? `No rated displays in ${stateFilter} yet` : 'No displays have been rated yet'),
+          h('p', null, 'Open a display on the map and give it some stars. The first one rated goes straight to the top.'),
+          h('button', { class: 'btn btn-primary', type: 'button', onclick: closeLeaderboard }, 'Find a display on the map'))));
       return;
     }
     // The top three get the big frames; then one shelf per state (or per suburb, inside a state),
@@ -969,14 +976,14 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
     const shelves = sections.length
       ? sections.map((s) => h('section', { class: 'top-shelf' },
         h('div', { class: 'top-shelf-head' },
-          h('h3', null, h('span', { class: 'street-tag-bulbs', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), stateFilter ? s.name : `Best in ${s.name}`),
+          h('h3', { class: 'top-tag' }, stateFilter ? s.name : `Best in ${s.name}`),
           h('button', {
             class: 'btn btn-ghost', type: 'button',
             onclick: () => openLeaderboard(s.state, stateFilter ? s.name : ''),
           }, `See all in ${s.name}`)),
         h('ol', { class: 'top-grid' }, s.entries.map((e) => h('li', null, topCard(e))))))
       : entries.length > 3 ? [h('section', { class: 'top-shelf' },
-        h('div', { class: 'top-shelf-head' }, h('h3', null, h('span', { class: 'street-tag-bulbs', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), `The rest of the top ${entries.length}`)),
+        h('div', { class: 'top-shelf-head' }, h('h3', { class: 'top-tag' }, `The rest of the top ${entries.length}`)),
         h('ol', { class: 'top-grid', start: 4 }, entries.slice(3).map((e) => h('li', null, topCard(e)))))] : [];
     listSlot.replaceChildren(podium, ...shelves);
   } catch (err) {
@@ -1002,6 +1009,23 @@ function topCard(e, { big = false } = {}) {
       h('strong', null, e.title),
       h('span', { class: 'place' }, placeText(e)),
       h('span', { class: 'top-card-score' }, ratingBadge(e.rating), h('small', null, ratingsWord(e.rating.count)))));
+}
+
+/** Snow along the bottom of the page, with penguins waddling across and two elves. */
+function topSnowbank() {
+  const strip = h('div', { class: 'top-parade' },
+    ['walk', 'walk-back', 'slide', 'walk'].map((kind, i) => {
+      const el = h('span', {
+        class: `parade-penguin parade-penguin--${kind}`,
+        style: `animation-delay:${-i * 7}s; animation-duration:${kind === 'slide' ? 16 : 34 + i * 5}s; --s:${0.75 + (i % 2) * 0.2}`,
+      });
+      el.innerHTML = `<span class="waddle">${art.penguin}</span>`;
+      return el;
+    }),
+    h('span', { class: 'parade-elf parade-elf--a' }, svg(art.elfGift)),
+    h('span', { class: 'parade-elf parade-elf--b' }, svg(art.elfWave)));
+  new ResizeObserver(([e]) => strip.style.setProperty('--w', `${e.contentRect.width}px`)).observe(strip);
+  return h('div', { class: 'top-snowbank', 'aria-hidden': 'true' }, strip);
 }
 
 function closeLeaderboard() {
