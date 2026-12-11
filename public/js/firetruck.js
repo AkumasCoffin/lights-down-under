@@ -82,12 +82,13 @@ const HAIR = ['#3a2414', '#f0d27a', '#8a4b2a', '#1d140c', '#c9772e'];
 let W = 640;
 let scale = 1;
 function resize() {
-  const r = stage.getBoundingClientRect();
+  const r = canvas.getBoundingClientRect(); // on phones the game can sit inside a bigger stage
   const dpr = Math.min(devicePixelRatio || 1, 2);
   canvas.width = Math.round(r.width * dpr);
   canvas.height = Math.round(r.height * dpr);
   scale = canvas.height / H;
   W = canvas.width / scale;
+  if (hover && touchAim) hover = clampAim(hover);
   if (state !== 'running') draw();
 }
 
@@ -122,7 +123,7 @@ function setUp(i) {
   heli = { t: null, shouted: 0 };
   fireSeen = null; fireShouted = false;
   speedNow = TOWNS[town].speed;
-  aim = null; hover = null; aimPointer = null; charge = null; filmer = null;
+  aim = null; hover = touchAim ? homeAim() : null; aimPointer = null; charge = null; filmer = null;
   // Line the street with kids: the near kerb first, the far kerb filling in further along.
   kids = [];
   folks = [];
@@ -346,33 +347,53 @@ function toWorld(e) {
   return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
 }
 // Mouse: point at a kid, hold the button (or Space) to charge, let go to throw.
-// Touch: touch and slide to aim (the ring stays where you lift off); hold Throw to charge, let go to throw.
+// Touch: the target stays on screen, and dragging anywhere moves it from where it is (like a
+// trackpad), so your finger never covers the kid you're aiming at. Hold Throw to charge, let go to throw.
 const onGame = (e) => state === 'running' && !e.target.closest('button, .dash-overlay:not([hidden])');
 let aimPointer = null; // which finger (or the mouse) is aiming, so a thumb on Throw can't move it
+let drag = null; // a finger moving the target: where it went down, and where the target was then
+function clampAim(a) { return { sx: Math.max(0, Math.min(W, a.sx)), sy: Math.max(40, Math.min(H - 8, a.sy)) }; }
+const homeAim = () => ({ sx: W * 0.62, sy: groundY(0) - 30 }); // on the near footpath, ahead of the truck
+const touchAim = matchMedia('(pointer: coarse)').matches;
 stage.addEventListener('pointerdown', (e) => {
   if (!onGame(e) || aimPointer !== null) return;
   e.preventDefault();
-  const p = toWorld(e);
-  aim = { sx: p.x, sy: p.y };
   aimPointer = e.pointerId;
-  if (e.pointerType === 'mouse') startCharge();
+  if (e.pointerType === 'mouse') {
+    const p = toWorld(e);
+    aim = { sx: p.x, sy: p.y };
+    startCharge();
+  } else {
+    drag = { x: e.clientX, y: e.clientY, from: hover || homeAim() };
+    aim = drag.from;
+  }
   try { stage.setPointerCapture(e.pointerId); } catch { /* keep going without it */ }
 });
 stage.addEventListener('pointermove', (e) => {
+  if (e.pointerId === aimPointer && drag) {
+    const k = W / canvas.getBoundingClientRect().width; // screen pixels to game units, one for one
+    aim = clampAim({ sx: drag.from.sx + (e.clientX - drag.x) * k, sy: drag.from.sy + (e.clientY - drag.y) * k });
+    return;
+  }
   const p = toWorld(e);
   if (e.pointerId === aimPointer) aim = { sx: p.x, sy: p.y };
   else if (e.pointerType === 'mouse' && aimPointer === null) hover = { sx: p.x, sy: p.y };
 });
 stage.addEventListener('pointerup', (e) => {
   if (e.pointerId !== aimPointer) return;
+  aimPointer = null;
+  if (drag) { hover = aim; aim = null; drag = null; return; } // the target stays where you left it
   const p = toWorld(e);
   const target = { sx: p.x, sy: p.y };
   aim = null;
-  aimPointer = null;
   hover = target;
-  if (e.pointerType === 'mouse') release(target);
+  release(target);
 });
-stage.addEventListener('pointercancel', (e) => { if (e.pointerId === aimPointer) { aim = null; aimPointer = null; charge = null; } });
+stage.addEventListener('pointercancel', (e) => {
+  if (e.pointerId !== aimPointer) return;
+  if (drag) { hover = aim; drag = null; } else charge = null;
+  aim = null; aimPointer = null;
+});
 stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && aimPointer === null) hover = null; });
 
 const throwBtn = $('throwBtn');
@@ -399,6 +420,7 @@ addEventListener('keydown', (e) => {
     if (state === 'running') { e.preventDefault(); if (!e.repeat && !charge) startCharge(); }
     else if ((state === 'ready' || state === 'over') && !e.target.closest('button, a, input')) { e.preventDefault(); start(); }
   }
+  if (e.code === 'Escape' && document.body.classList.contains('menu-open')) { setMenu(false); return; }
   if ((e.code === 'KeyP' || e.code === 'Escape') && state === 'running') pause();
 });
 addEventListener('ldu-dialog-open', () => { if (state === 'running') pause(); });
@@ -406,6 +428,17 @@ addEventListener('keyup', (e) => {
   if (e.code === 'Space' && state === 'running' && charge && aimPointer === null && throwPointer === null) release(aim || hover);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'running') pause(); });
+
+// ---------- Phones: the game fills the screen, and the towns are in a menu ----------
+function setMenu(open) {
+  document.body.classList.toggle('menu-open', open);
+  $('menuBtn').setAttribute('aria-expanded', String(open));
+  $('menuShade').hidden = !open;
+  if (open) { if (state === 'running') pause(); $('menuClose').focus(); } else $('menuBtn').focus();
+}
+$('menuBtn').addEventListener('click', () => setMenu(true));
+$('menuClose').addEventListener('click', () => setMenu(false));
+$('menuShade').addEventListener('click', () => setMenu(false));
 
 // ---------- Panels ----------
 function renderLevels() {
@@ -421,7 +454,7 @@ function renderLevels() {
     const st = document.createElement('span'); st.className = 'level-stars'; st.setAttribute('aria-hidden', 'true');
     st.textContent = unlocked(i) ? '★★★'.slice(0, stars) + '☆☆☆'.slice(stars) : 'Locked';
     b.append(num, st);
-    b.addEventListener('click', () => { setUp(i); showStart(); });
+    b.addEventListener('click', () => { setUp(i); showStart(); if (document.body.classList.contains('menu-open')) setMenu(false); });
     return b;
   }));
   // When the levels are a row you swipe along, keep the current one in view

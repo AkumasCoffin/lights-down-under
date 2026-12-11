@@ -45,15 +45,23 @@
   </header>
 
   <main class="dash-main" id="main">
-    <div class="fire-head">
+    <div class="fire-head" id="fireMenu">
+      <div class="menu-top menu-only">
+        <a class="btn" href="/games">All games</a>
+        <button class="btn" id="menuClose" type="button">Close</button>
+      </div>
       <h1>Santa’s Fire Truck Run</h1>
       <nav class="levels" id="towns" aria-label="Towns"></nav>
       <div class="lb-side" data-lb></div>
     </div>
+    <div class="menu-shade" id="menuShade" hidden></div>
 
     <div class="dash-stage fire-stage" id="stage">
       <canvas id="game" aria-label="Santa’s Fire Truck Run. Tap or click a kid to throw lollies to them." role="img"></canvas>
       <div class="dash-hud">
+        <button class="hud-pause hud-sound hud-menu menu-only" id="menuBtn" type="button" aria-label="Towns and menu" aria-controls="fireMenu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
         <span class="hud-pill" aria-hidden="true"><span>Score</span><strong id="score">0</strong></span>
         <span class="hud-pill" aria-hidden="true"><span>Streak</span><strong id="streak">×1</strong></span>
         <span class="hud-pill" aria-hidden="true"><span>Lollies</span><strong id="bags">0</strong></span>
@@ -74,7 +82,7 @@
           <p id="startBlurb"></p>
           <ul class="overlay-keys">
             <li class="key-only"><strong>Throw:</strong> point at a kid, hold the mouse button (or Space) to charge, and let go in the green.</li>
-            <li class="touch-only"><strong>Throw:</strong> touch to aim, then hold <strong>Throw</strong> to charge and let go in the green.</li>
+            <li class="touch-only"><strong>Throw:</strong> drag anywhere to move the target onto a kid, then hold <strong>Throw</strong> to charge and let go in the green.</li>
             <li><strong>Too soft</strong> and it falls short. <strong>Too hard</strong> knocks the kid flat, and costs you.</li>
             <li><strong>Catches in a row</strong> build your streak. Kids with signs are worth double.</li>
           </ul>
