@@ -363,3 +363,16 @@
   .tracker .plan-panel { grid-column: 2; grid-row: 1; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .stamp-in { animation: none; } }
+
+/* The elves' order, shown with their route */
+.best-num circle { fill: var(--gold); stroke: #2a1d12; stroke-width: 0.4; }
+.best-num text { font-family: var(--font); font-size: 3px; font-weight: 800; fill: #2a1d12; text-anchor: middle; pointer-events: none; }
+.plan-order { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 207, 90, 0.18); }
+.plan-order h4 { margin: 0 0 2px; font-size: 1rem; }
+.plan-order p { margin: 0 0 8px; font-size: 0.8125rem; color: #5a4936; }
+.plan-order ol { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 0.9375rem; }
+.plan-order li span { font-weight: 750; }
+.plan-order li small { margin-left: 6px; color: #5a4936; }
+.plan-order li em { display: block; font-style: normal; font-size: 0.8125rem; }
+.plan-order li.is-same em { color: #1f7a3a; }
+.plan-order li.is-diff em { color: #c92e37; font-weight: 700; }

@@ -345,6 +345,14 @@ function setMode(demo) {
 
 // ---------- Cities on the map, for test flights and the planner ----------
 const wait = (ms, token) => new Promise((resolve) => setTimeout(() => resolve(token.live), ms));
+/** When midnight reaches a city, in the visitor's own time: "Thu 2am", "Fri 1:30am". */
+function midnightText(c) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
+    .formatToParts(new Date(christmasMidnight(c.tz, journey.year))).map((p) => [p.type, p.value]));
+  const ampm = (parts.dayPeriod || '').toLowerCase().replace(/[^apm]/g, '');
+  return `${parts.weekday} ${parts.hour}${parts.minute === '00' ? '' : `:${parts.minute}`}${ampm}`;
+}
+
 const hoursLate = (ms) => {
   const hrs = ms / 3600_000;
   return hrs < 1 ? `${Math.max(1, Math.round(ms / 60_000))} min late` : `${Math.round(hrs)} ${Math.round(hrs) === 1 ? 'hour' : 'hours'} late`;
@@ -590,18 +598,40 @@ async function flyPlan() {
   stamp(`${points} / 100`, points >= 90);
   sayElf(points === 100 ? 'Perfect! Every city on time and not a kilometre wasted. Want a job at the North Pole?'
     : sim.onTime === sim.legs.length ? 'Every city on time! The elves’ route is a little shorter, though.'
-      : `He was late to ${sim.legs.length - sim.onTime}. Tip: midnight travels around the world from east to west.`);
+      : lateTip(sim));
   renderPlan();
+}
+
+/** Which city should have come sooner, and why, from the first late stop. */
+function lateTip(sim) {
+  const i = sim.legs.findIndex((l) => !l.onTime);
+  const late = sim.legs[i];
+  const before = sim.legs.slice(0, i).find((l) => l.due > late.due);
+  const count = sim.legs.length - sim.onTime;
+  const lead = `He was late to ${count} ${count === 1 ? 'city' : 'cities'}.`;
+  if (!before) return `${lead} ${late.city.name} was too far to reach by its midnight. Try a shorter hop to it.`;
+  const hrs = Math.round((before.due - late.due) / 3600_000);
+  return `${lead} Midnight reaches ${late.city.name} ${hrs} ${hrs === 1 ? 'hour' : 'hours'} before ${before.city.name}, so ${late.city.name} needs to come sooner.`;
 }
 
 function toggleBest() {
   plan.showBest = !plan.showBest;
   $('ghosts').replaceChildren();
   if (plan.showBest) {
+    const order = bestRoute(plan.cities, journey.year);
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('class', 'ghost ghost--best');
-    path.setAttribute('d', routePath(bestRoute(plan.cities, journey.year)));
+    path.setAttribute('d', routePath(order));
     $('ghosts').append(path);
+    // The line alone hides the part that matters, the order, so number each city the elves' way.
+    order.forEach((c, i) => {
+      const { x, y } = project(c.lat, c.lng);
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.setAttribute('class', 'best-num');
+      g.setAttribute('transform', `translate(${(x - 4).toFixed(2)},${(y - 4).toFixed(2)})`);
+      g.innerHTML = `<circle r="2.4"/><text y="1.1">${i + 1}</text>`;
+      $('ghosts').append(g);
+    });
   }
   renderPlan();
 }
@@ -633,6 +663,15 @@ function renderPlan(liveSim) {
         h('li', null, `Your route: ${km(sim.km)}`),
         h('li', null, `The elves’ route: ${km(best.km)}`),
         h('li', null, newBest ? 'A new best score!' : `Your best on this level: ${plan.result.bestScore}`)),
+      plan.showBest ? h('div', { class: 'plan-order' },
+        h('h4', null, 'The elves’ order'),
+        h('p', null, 'Following midnight round the world. Times are when Christmas starts there, in your time.'),
+        h('ol', null, best.legs.map((l, i) => {
+          const same = plan.picks[i] === l.city;
+          return h('li', { class: same ? 'is-same' : 'is-diff' },
+            h('span', null, l.city.name), h('small', null, midnightText(l.city)),
+            h('em', null, same ? 'same as yours' : `you had ${plan.picks[i].name}`));
+        }))) : null,
       h('div', { class: 'plan-actions' },
         btn(plan.showBest ? 'Hide the elves’ route' : 'Show the elves’ route', toggleBest, { 'aria-pressed': String(plan.showBest) }),
         btn('Try these cities again', resetPicks),
@@ -653,14 +692,14 @@ function renderPlan(liveSim) {
     const arrived = leg && plan.els.get(c.id).classList.contains(leg.onTime ? 'is-ontime' : 'is-late');
     const b = btn([
       h('span', { class: 'plan-num' }, n ? String(n) : ''),
-      h('span', { class: 'plan-name' }, c.name, h('small', null, arrived ? (leg.onTime ? 'on time' : hoursLate(leg.late)) : c.country)),
+      h('span', { class: 'plan-name' }, c.name, h('small', null, arrived ? (leg.onTime ? 'on time' : hoursLate(leg.late)) : `Midnight: ${midnightText(c)}`)),
     ], () => pickCity(c), { class: `plan-city${n ? ' is-picked' : ''}${arrived ? (leg.onTime ? ' is-ontime' : ' is-late') : ''}`, disabled: n || plan.state !== 'picking' ? '' : null });
     return h('li', null, b);
   }));
   const left = plan.cities.length - plan.picks.length;
   const fly = btn(left ? `Pick ${left} more` : 'Fly it!', flyPlan, { class: 'btn-primary plan-fly', disabled: left || plan.state !== 'picking' ? '' : null });
   panel.replaceChildren(...[head,
-    h('p', { class: 'plan-help' }, 'Tap the cities in the order Santa should visit, on the map or in this list. He has to reach each one around midnight, local time.'),
+    h('p', { class: 'plan-help' }, 'Tap the cities in the order Santa should visit, on the map or in this list. He has to reach each one around midnight, local time. Under each city is when its midnight comes, in your time.'),
     levels,
     list,
     h('div', { class: 'plan-actions' },
@@ -668,7 +707,7 @@ function renderPlan(liveSim) {
       btn('Start again', resetPicks, { disabled: plan.state === 'picking' && plan.picks.length ? null : '' }),
       fly),
     h('details', { class: 'plan-hint' }, h('summary', null, 'Need a hint?'),
-      h('p', null, 'Midnight travels around the world from east to west, so the first places to reach Christmas Day are out in the Pacific, just west of the date line. If Santa gets somewhere early he can wait, but he can’t go back in time.')),
+      h('p', null, 'Christmas starts first in places just west of the date line, like New Zealand, Japan and eastern Australia, then sweeps west through Asia, Europe and the Americas. Hawaii and Alaska get it last, even though they look close to Japan on the map. Follow the midnight times from earliest to latest. If Santa gets somewhere early he can wait, but he can’t go back in time.')),
     bestScore ? h('p', { class: 'plan-best' }, `Your best on this level: ${bestScore}`) : null].filter(Boolean));
 }
 
