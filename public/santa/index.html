@@ -80,7 +80,14 @@
         <button class="mode-btn" id="modeBtn" type="button" aria-pressed="false">Watch a practice run</button>
         <span class="demo-badge" id="demoBadge" hidden>Practice run</span>
       </div>
-      <div class="sim-clock" id="simClock" aria-hidden="true" hidden></div>
+      <div class="sim-clock" id="simClock" hidden>
+        <span id="simClockTime" aria-hidden="true"></span>
+        <span class="sim-speed" id="simSpeed" role="group" aria-label="Flight speed">
+          <button type="button" data-speed="1" aria-pressed="true">1×</button>
+          <button type="button" data-speed="2" aria-pressed="false">2×</button>
+          <button type="button" data-speed="4" aria-pressed="false">4×</button>
+        </span>
+      </div>
       <div class="stamp" id="stamp" hidden></div>
       <div class="elf-bubble" id="elfBubble" aria-live="polite">
         <span class="bubble-elf" aria-hidden="true" data-art="elfWave"></span>
@@ -98,7 +105,7 @@
         <h2>When does he get to me?</h2>
         <p id="yourTime">Santa reaches every home at about midnight, local time.</p>
         <p class="meta">He starts in Kiribati, the first place to reach Christmas Day, and follows midnight west around the world. Over Australia he flies right over the Christmas lights on our map.</p>
-        <p class="santa-links"><a class="btn btn-primary" href="/">Find Christmas lights near you</a> <a class="btn game-link" href="/game">Play Present Drop</a></p>
+        <p class="santa-links"><a class="btn btn-primary" href="/">Find Christmas lights near you</a></p>
       </div>
     </section>
   </main>

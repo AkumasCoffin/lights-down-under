@@ -632,11 +632,10 @@ test('the Santa Tracker is served at /santa, and /santa/ redirects there', async
   assert.equal(slash.headers.location, '/santa?demo');
 });
 
-test('Present Drop is served at /game, and /game/ redirects there', async () => {
-  const page = await app.inject({ url: '/game' });
-  assert.equal(page.statusCode, 200);
-  assert.match(page.body, /Present Drop/);
-  const slash = await app.inject({ url: '/game/' });
-  assert.equal(slash.statusCode, 301);
-  assert.equal(slash.headers.location, '/game');
+test('the old /game address sends visitors to the Santa page for now', async () => {
+  for (const url of ['/game', '/game/']) {
+    const res = await app.inject({ url });
+    assert.equal(res.statusCode, 302);
+    assert.equal(res.headers.location, '/santa');
+  }
 });
