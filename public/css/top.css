@@ -114,6 +114,7 @@
 .top-empty-gift svg { display: block; width: 100%; height: 100%; }
 .top-empty > div { flex: 1 1 260px; }
 .top-empty p { margin: 0 0 14px; color: var(--ink-2); }
+.top-empty-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .top-empty .top-empty-title { margin-bottom: 6px; font-size: 1.35rem; font-weight: 800; color: var(--snow); }
 @keyframes top-gift-bob { 50% { transform: translateY(-6px) rotate(-3deg); } }
 

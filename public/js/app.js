@@ -43,7 +43,7 @@ const state = {
   myRatings: {},
   myVisits: new Set(),
   topSuburb: '',
-  topState: '',
+  topState: null, // null until a state (or '' for all of Australia) is picked: then it's the visitor's own
   streets: [],
   streetById: new Map(),
   streetMarkers: new Map(),
@@ -356,18 +356,20 @@ function renderBrowse() {
     }
   }
 
-  if (streetsInView.length) {
-    if (inView.length) body.push(h('h3', { class: 'list-heading' }, 'Light streets'));
-    body.push(h('p', { class: 'panel-sub street-sub' }, 'Streets where lots of houses are lit up. Drive or walk the whole street.'));
-    body.push(h('ul', { class: 'display-list street-rows' }, streetsInView.slice(0, LIST_LIMIT).map((s) => h('li', null, streetRow(s)))));
-    if (inView.length) body.push(h('h3', { class: 'list-heading' }, 'Displays'));
-  }
-
-  if (inView.length && map.getZoom() > 6) {
+  // Displays first, then the light streets under them.
+  const listDisplays = inView.length && map.getZoom() > 6;
+  if (listDisplays) {
+    if (streetsInView.length) body.push(h('h3', { class: 'list-heading' }, 'Displays'));
     body.push(h('ul', { class: 'display-list' }, inView.slice(0, LIST_LIMIT).map((d) => h('li', null, displayRow(d)))));
     if (inView.length > LIST_LIMIT) {
       body.push(h('p', { class: 'more-note' }, `Showing the ${LIST_LIMIT} closest. Zoom in to see the rest.`));
     }
+  }
+
+  if (streetsInView.length) {
+    if (listDisplays) body.push(h('h3', { class: 'list-heading' }, 'Light streets'));
+    body.push(h('p', { class: 'panel-sub street-sub' }, 'Streets where lots of houses are lit up. Drive or walk the whole street.'));
+    body.push(h('ul', { class: 'display-list street-rows' }, streetsInView.slice(0, LIST_LIMIT).map((s) => h('li', null, streetRow(s)))));
   }
   els.panelBody.replaceChildren(...body);
 }
@@ -922,7 +924,22 @@ function visitBlock(d) {
 }
 
 // ---------- Leaderboard ----------
+// The state the visitor is probably in, from their device's timezone (no need to ask for their location).
+const TZ_STATES = {
+  'Australia/Sydney': 'NSW', 'Australia/Canberra': 'ACT', 'Australia/ACT': 'ACT', 'Australia/NSW': 'NSW', 'Australia/Broken_Hill': 'NSW',
+  'Australia/Melbourne': 'VIC', 'Australia/Victoria': 'VIC', 'Australia/Brisbane': 'QLD', 'Australia/Lindeman': 'QLD', 'Australia/Queensland': 'QLD',
+  'Australia/Adelaide': 'SA', 'Australia/South': 'SA', 'Australia/Perth': 'WA', 'Australia/West': 'WA', 'Australia/Eucla': 'WA',
+  'Australia/Hobart': 'TAS', 'Australia/Tasmania': 'TAS', 'Australia/Currie': 'TAS', 'Australia/Darwin': 'NT', 'Australia/North': 'NT',
+};
+function homeState() {
+  let tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* no guess */ }
+  return TZ_STATES[tz] || '';
+}
+
 async function openLeaderboard(stateFilter = state.topState, suburbFilter = stateFilter === state.topState ? state.topSuburb : '') {
+  // Not picked yet: start with the visitor's own state. ('' is all of Australia, picked on purpose.)
+  if (stateFilter == null) stateFilter = homeState();
   // These can come from the URL: only real states, and suburbs that have displays, get through.
   if (!(state.config.form?.states || []).includes(stateFilter)) stateFilter = '';
   if (suburbFilter && !state.displays.some((d) => d.state === stateFilter && d.suburb === suburbFilter)) suburbFilter = '';
@@ -935,7 +952,7 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
   const qs = new URLSearchParams();
   if (stateFilter) qs.set('top', stateFilter);
   if (suburbFilter) qs.set('suburb', suburbFilter);
-  history.replaceState(null, '', stateFilter ? `/?${qs}` : '/?top');
+  history.replaceState(null, '', stateFilter ? `/?${qs}` : '/?top=all');
   document.title = 'Top rated · Lights Down Under';
 
   const filter = h('select', { class: 'input top-filter', 'aria-label': 'Show displays in' },
@@ -996,7 +1013,9 @@ async function openLeaderboard(stateFilter = state.topState, suburbFilter = stat
         h('div', null,
           h('p', { class: 'top-empty-title' }, suburbFilter ? `No rated displays in ${suburbFilter} yet` : stateFilter ? `No rated displays in ${stateFilter} yet` : 'No displays have been rated yet'),
           h('p', null, 'Open a display on the map and give it some stars. The first one rated goes straight to the top.'),
-          h('button', { class: 'btn btn-primary', type: 'button', onclick: closeLeaderboard }, 'Find a display on the map'))));
+          h('div', { class: 'top-empty-actions' },
+            h('button', { class: 'btn btn-primary', type: 'button', onclick: closeLeaderboard }, 'Find a display on the map'),
+            stateFilter ? h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => openLeaderboard('', '') }, 'See all of Australia') : null))));
       return;
     }
     // The top three get the big frames; then one shelf per state (or per suburb, inside a state),
@@ -1819,7 +1838,11 @@ if (state.mode === 'browse' && state.trail.length) renderBrowse();
 const params = new URLSearchParams(location.search);
 const deepLink = Number(params.get('d'));
 const streetLink = Number(params.get('s'));
-if (params.has('top')) openLeaderboard(String(params.get('top') || '').toUpperCase(), params.get('suburb') || '');
+// ?top on its own starts on the visitor's state; ?top=all is all of Australia; ?top=VIC a state.
+if (params.has('top')) {
+  const top = String(params.get('top') || '').toUpperCase();
+  openLeaderboard(top === 'ALL' ? '' : top || null, params.get('suburb') || '');
+}
 if (deepLink) {
   if (state.byId.has(deepLink)) {
     const d = state.byId.get(deepLink);
