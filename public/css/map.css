@@ -812,3 +812,4 @@ body { overflow: hidden; }
 .top-card-score small { color: var(--ink-3); font-size: 0.8125rem; }
 @media (prefers-reduced-motion: reduce) { .panel, .top-frame { transition: none; } }
 
+.overview-more { margin: 6px 0 0 -10px; }

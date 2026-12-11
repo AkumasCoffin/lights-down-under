@@ -298,7 +298,7 @@ test('ratings: one per visitor, can be changed, capped per connection', async ()
   assert.equal((await rate(id, 6)).statusCode, 400);
   assert.equal((await rate(id, 0, { ip: '203.0.113.52' })).statusCode, 400);
   const listed = (await app.inject({ url: '/api/displays' })).json().displays.find((d) => d.id === id);
-  assert.deepEqual(listed.rating, { avg: 4.3, count: 4 });
+  assert.deepEqual(listed.rating, { avg: 4.3, count: 4, score: 3.9286 }, 'score is the leaderboard’s weighted average: (3 × 3.5 + 17) / (3 + 4)');
 });
 
 test('ratings: pending displays and owners rating themselves are refused', async () => {

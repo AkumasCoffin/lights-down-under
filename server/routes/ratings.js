@@ -18,12 +18,19 @@ const LEADERBOARD_SIZE = 25;
 const SECTION_SIZE = 8;         // leaderboard gallery: displays shown per state or suburb
 const MAX_VISITS_PER_IP = 6;
 
-/** Map of display id → { avg, count } for a season. */
+/**
+ * Map of display id → { avg, count, score } for a season. score is the leaderboard's weighted
+ * average, so the map can rank displays exactly as the leaderboard does.
+ */
 export function ratingSummaries(season = currentSeason()) {
   const rows = db.prepare(`
-    SELECT display_id, COUNT(*) AS count, AVG(stars) AS avg FROM ratings WHERE season = ? GROUP BY display_id
+    SELECT display_id, COUNT(*) AS count, AVG(stars) AS avg, SUM(stars) AS total FROM ratings WHERE season = ? GROUP BY display_id
   `).all(season);
-  return new Map(rows.map((r) => [r.display_id, { avg: Math.round(r.avg * 10) / 10, count: r.count }]));
+  return new Map(rows.map((r) => [r.display_id, {
+    avg: Math.round(r.avg * 10) / 10,
+    count: r.count,
+    score: Math.round(((PRIOR_WEIGHT * PRIOR_STARS + r.total) / (PRIOR_WEIGHT + r.count)) * 10000) / 10000,
+  }]));
 }
 
 export function ratingSummary(displayId, season = currentSeason()) {

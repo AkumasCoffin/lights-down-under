@@ -334,6 +334,7 @@ function renderBrowse() {
     body.push(
       h('h2', { class: 'panel-title' }, `${total.toLocaleString()} ${total === 1 ? 'display' : 'displays'} across Australia`),
       h('p', { class: 'panel-sub' }, 'Search your suburb, or use Near me to see houses close to you.'),
+      ...overviewList(inView.length ? inView : state.displays),
     );
   } else if (inView.length === 0 && streetsInView.length) {
     body.push(h('h2', { class: 'panel-title' }, `${streetsInView.length} light ${streetsInView.length === 1 ? 'street' : 'streets'} on this map`));
@@ -362,18 +363,45 @@ function renderBrowse() {
   }
 
   if (inView.length && map.getZoom() > 6) {
-    body.push(h('ul', { class: 'display-list' }, inView.slice(0, LIST_LIMIT).map((d) => h('li', null,
-      h('button', { class: 'display-row', type: 'button', onclick: () => openDetail(d.id) },
-        photoEl(d.photo, 'sq'),
-        h('span', { class: 'row-text' }, h('strong', null, d.title), h('span', { class: 'place' }, placeText(d))),
-        d.rating?.count ? ratingBadge(d.rating) : null,
-        h('span', { class: 'row-dot', style: `--c: var(--${colorFor(d.id)})`, 'aria-hidden': 'true' })),
-    ))));
+    body.push(h('ul', { class: 'display-list' }, inView.slice(0, LIST_LIMIT).map((d) => h('li', null, displayRow(d)))));
     if (inView.length > LIST_LIMIT) {
       body.push(h('p', { class: 'more-note' }, `Showing the ${LIST_LIMIT} closest. Zoom in to see the rest.`));
     }
   }
   els.panelBody.replaceChildren(...body);
+}
+
+function displayRow(d) {
+  return h('button', { class: 'display-row', type: 'button', onclick: () => openDetail(d.id) },
+    photoEl(d.photo, 'sq'),
+    h('span', { class: 'row-text' }, h('strong', null, d.title), h('span', { class: 'place' }, placeText(d))),
+    d.rating?.count ? ratingBadge(d.rating) : null,
+    h('span', { class: 'row-dot', style: `--c: var(--${colorFor(d.id)})`, 'aria-hidden': 'true' }));
+}
+
+const OVERVIEW_LIMIT = 8;
+
+/** Zoomed out, too far to list by distance: the best rated, then the newest to fill the list. */
+function overviewList(displays) {
+  const rated = displays.filter((d) => d.rating?.count)
+    // In the leaderboard's order: its weighted score, then more ratings, then the earlier display.
+    .sort((a, b) => (b.rating.score ?? 0) - (a.rating.score ?? 0) || b.rating.count - a.rating.count || a.createdAt - b.createdAt)
+    .slice(0, OVERVIEW_LIMIT);
+  const newest = displays.filter((d) => !d.rating?.count)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    .slice(0, OVERVIEW_LIMIT - rated.length);
+  const out = [];
+  if (rated.length) {
+    out.push(h('h3', { class: 'list-heading' }, 'Top rated'),
+      h('ul', { class: 'display-list' }, rated.map((d) => h('li', null, displayRow(d)))),
+      h('button', { class: 'btn btn-ghost suburb-top overview-more', type: 'button', onclick: () => openLeaderboard('', '') },
+        icon('trophy'), 'See all the top rated'));
+  }
+  if (newest.length) {
+    out.push(h('h3', { class: 'list-heading' }, 'Just added'),
+      h('ul', { class: 'display-list' }, newest.map((d) => h('li', null, displayRow(d)))));
+  }
+  return out;
 }
 
 let browseTimer;
